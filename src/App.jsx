@@ -1,0 +1,2016 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  Camera,
+  Upload,
+  CheckCircle2,
+  XCircle,
+  Lock,
+  Unlock,
+  Plus,
+  Trash2,
+  Copy,
+  Check,
+  Eye,
+  Search,
+  Tag,
+  PieChart,
+  LayoutGrid,
+  UserPlus,
+  FileText,
+  Share2,
+  X,
+  Building2,
+  Users,
+  Wallet,
+  Receipt,
+  Globe,
+  ShieldCheck,
+  Ban,
+  RotateCcw,
+} from 'lucide-react';
+
+// ============================================================================
+// 1. DUAL GOOGLE DRIVE VAULT CONFIG (ACCOUNT A PRIMARY & ACCOUNT B BACKUP)
+// ============================================================================
+const DRIVE_VAULTS = {
+  primaryWebAppUrl:
+    'https://script.google.com/macros/s/AKfycbwR0G1dBdCFBQDGcnnaqv9_-Tps0xPULRjXUOumGfehBwaUb9azOKFKbcZG37u6gaYcXw/exec',
+  backupWebAppUrl:
+    'https://script.google.com/macros/s/AKfycbwfvmAfdgXaaiaSvqUa4FnHcTpUK3_S58IEY6SM59PhSrHNwf22e7J-g8qQJ4Nmw_tw/exec',
+};
+
+const PAYMENT_MODES = ['UPI', 'Bank Transfer', 'Cash', 'Card', 'Cheque'];
+
+const INITIAL_CATEGORIES = ['Materials', 'Plumbing', 'Electrical', 'Labor', 'Paint', 'Transport'];
+
+const INITIAL_BANKS = [];
+
+const INITIAL_PARTNERS = [];
+
+const INITIAL_EMPLOYEES = [];
+
+const INITIAL_VENDORS = [];
+
+const INITIAL_INVESTMENTS = [];
+
+const INITIAL_BILLS = [];
+
+// ============================================================================
+// 2. TRANSLATIONS (ENGLISH, HINDI, PUNJABI)
+// ============================================================================
+const UI_TEXT = {
+  en: {
+    appTitle: 'Crown Club Billing',
+    appSubtitle: 'Dual Google Drive Connected',
+    ownerRole: 'Owner (Admin)',
+    vendorPortal: 'Vendor Portal',
+    partnerPortal: 'Partner Portal',
+    employeePortal: 'Employee Portal',
+    homeTab: 'Dashboard & Bills',
+    banksTab: 'Bank Accounts',
+    partnersTab: 'Partner Access',
+    employeesTab: 'Employees',
+    vendorsTab: 'Vendors & Links',
+    addNewBillBtn: 'Add New Bill',
+    addMoneyBtn: 'Add Money Put In',
+    addBankBtn: 'Add Bank Account',
+    addPartnerBtn: 'Add New Partner',
+    addEmployeeBtn: 'Add New Employee',
+    addVendorBtn: 'Add Permanent Vendor',
+    addCategoryBtn: 'Add Category',
+    totalMoneyIn: 'Total Money Put In',
+    totalSpent: 'Total Approved Spent',
+    moneyLeft: 'Money Left',
+    pendingBills: 'Pending Approval',
+    takePhotoBtn: 'Take Photo (Camera)',
+    uploadFileBtn: 'Gallery / PDF',
+    approved: 'Approved',
+    pending: 'Pending',
+    rejected: 'Rejected',
+    paid: 'Paid',
+    unpaid: 'Unpaid',
+    sharedCategories: 'Shared Work Categories',
+    categoryPlaceholder: 'e.g. Plumbing, Paint',
+    hideCharts: 'Hide Charts',
+    showCharts: 'Show Charts',
+    spendingByCategory: 'Approved Spending by Category',
+    bankBalances: 'Bank Balances',
+    searchPlaceholder: 'Search vendor, bill #, person...',
+    allStatus: 'All Status',
+    allCategories: 'All Categories',
+    billLabel: 'Bill',
+    receiptLabel: 'Receipt',
+    none: 'None',
+    manage: 'Manage',
+    byLabel: 'By',
+    bankAccountsTitle: 'Bank Accounts',
+    partnersTitle: 'Partners & Device-Locked Links',
+    employeesTitle: 'Employees & Device-Locked Links',
+    vendorsTitle: 'Permanent Vendors & Device-Locked Links',
+    viewInvestments: 'View Investments',
+    viewExpenses: 'View Expenses',
+    copyPartnerLink: 'Copy Partner Link',
+    copyEmployeeLink: 'Copy Employee Link',
+    copyVendorLink: 'Copy Vendor Link',
+    copiedLink: 'Copied Link',
+    resetDeviceLock: 'Reset Device Lock',
+    deactivateLink: 'Deactivate Link',
+    reactivateLink: 'Reactivate Link',
+    linkDeactivated: 'Link Deactivated',
+    partnerView: 'Partner View',
+    lockedByOwner: 'Locked by Owner',
+    vendorBillPortal: 'Vendor Bill Upload Portal',
+    selectVendorOpt: 'Select Registered Vendor (Optional)',
+    shopNamePlaceholder: 'Shop / Company Name',
+    invoicePlaceholder: 'Invoice #',
+    otherCategoryOpt: 'Other (Write your own)',
+    writeCategoryPlaceholder: 'Write your work category',
+    totalAmountPlaceholder: 'Total Amount (₹)',
+    attached: 'Attached',
+    submitBillBtn: 'Submit Bill to Owner',
+    syncingDrive: 'Syncing to Drive A & B...',
+    checkBillStatus: 'Check Bill Status',
+    enterInvoicePlaceholder: 'Enter Invoice # (e.g. INV-2026-104)',
+    vendorNamePlaceholder: 'Vendor / Shop Name',
+    billOptionalPlaceholder: 'Bill # (Optional)',
+    saveApprovedBill: 'Save Approved Bill',
+    saveBill: 'Save Bill',
+    save: 'Save',
+    bankNamePlaceholder: 'Bank Name',
+    nicknamePlaceholder: 'Nickname',
+    last4Placeholder: 'Last 4 Digits',
+    balancePlaceholder: 'Balance (₹)',
+    saveBank: 'Save Bank',
+    addPartnerTitle: 'Add Partner',
+    savePartner: 'Save Partner',
+    addEmployeeTitle: 'Add Employee',
+    rolePlaceholder: 'Role',
+    saveEmployee: 'Save Employee',
+    addVendorTitle: 'Add Vendor',
+    phonePlaceholder: 'Phone',
+    saveVendor: 'Save Vendor',
+    approve: 'Approve',
+    reject: 'Reject',
+    utrPlaceholder: 'UTR / Transaction Ref #',
+    snapReceipt: 'Snap Receipt',
+    markPaidBtn: 'Mark as Paid & Save Receipt',
+    syncingReceipt: 'Syncing receipt...',
+    history: 'History',
+    confirmDelete: 'Confirm Delete',
+    removeConfirm: 'Remove',
+    cancel: 'Cancel',
+    delete: 'Delete',
+    accessBlockedTitle: 'Access Blocked — Forwarded Link',
+    accessBlockedMsg: 'This link is locked to another mobile device.',
+    deactivatedTitle: 'Link Deactivated by Owner',
+    deactivatedMsg: 'This portal link has been disabled by the Admin. Please contact the Owner for a new link.',
+    syncSuccess: 'Synced to Drive A & B!',
+    noBillsFound: 'No bills match your search.',
+    shareLinkTitle: 'Shareable Portal Link',
+    shareLinkHint: 'Tap Copy Link below, or press and hold the link box to copy it manually.',
+    shareBtn: 'Share Link',
+    noPartnersYet: 'No partners added yet. Add a partner from the Owner (Admin) tab to generate their portal link.',
+    noEmployeesYet: 'No employees added yet. Add an employee from the Owner (Admin) tab to generate their portal link.',
+  },
+  hi: {
+    appTitle: 'Crown Club Billing (क्राउन क्लब बिलिंग)',
+    appSubtitle: 'डुअल गूगल ड्राइव कनेक्टेड',
+    ownerRole: 'मालिक (एडमिन)',
+    vendorPortal: 'वेंडर पोर्टल',
+    partnerPortal: 'पार्टनर पोर्टल',
+    employeePortal: 'कर्मचारी पोर्टल',
+    homeTab: 'डैशबोर्ड और बिल',
+    banksTab: 'बैंक खाते',
+    partnersTab: 'पार्टनर अधिकार',
+    employeesTab: 'कर्मचारी',
+    vendorsTab: 'वेंडर और लिंक',
+    addNewBillBtn: 'नया बिल जोड़ें',
+    addMoneyBtn: 'नया पैसा जोड़ें',
+    addBankBtn: 'बैंक खाता जोड़ें',
+    addPartnerBtn: 'नया पार्टनर जोड़ें',
+    addEmployeeBtn: 'नया कर्मचारी जोड़ें',
+    addVendorBtn: 'पक्का वेंडर जोड़ें',
+    addCategoryBtn: 'कैटेगरी जोड़ें',
+    totalMoneyIn: 'कुल लगाया गया पैसा',
+    totalSpent: 'कुल मंजूर खर्च',
+    moneyLeft: 'बचा हुआ पैसा',
+    pendingBills: 'मंजूरी के लिए बिल',
+    takePhotoBtn: 'कैमरे से फोटो लें',
+    uploadFileBtn: 'गैलरी / PDF',
+    approved: 'मंजूर',
+    pending: 'बाकी',
+    rejected: 'रद्द',
+    paid: 'भुगतान हुआ',
+    unpaid: 'भुगतान बाकी',
+    sharedCategories: 'साझा कार्य कैटेगरी',
+    categoryPlaceholder: 'जैसे: प्लंबिंग, पेंट',
+    hideCharts: 'चार्ट छुपाएं',
+    showCharts: 'चार्ट दिखाएं',
+    spendingByCategory: 'कैटेगरी के अनुसार मंजूर खर्च',
+    bankBalances: 'बैंक बैलेंस',
+    searchPlaceholder: 'वेंडर, बिल #, व्यक्ति खोजें...',
+    allStatus: 'सभी स्थिति',
+    allCategories: 'सभी कैटेगरी',
+    billLabel: 'बिल',
+    receiptLabel: 'रसीद',
+    none: 'नहीं',
+    manage: 'प्रबंधित करें',
+    byLabel: 'द्वारा',
+    bankAccountsTitle: 'बैंक खाते',
+    partnersTitle: 'पार्टनर और डिवाइस-लॉक लिंक',
+    employeesTitle: 'कर्मचारी और डिवाइस-लॉक लिंक',
+    vendorsTitle: 'पक्के वेंडर और डिवाइस-लॉक लिंक',
+    viewInvestments: 'निवेश देखें',
+    viewExpenses: 'खर्च देखें',
+    copyPartnerLink: 'पार्टनर लिंक कॉपी करें',
+    copyEmployeeLink: 'कर्मचारी लिंक कॉपी करें',
+    copyVendorLink: 'वेंडर लिंक कॉपी करें',
+    copiedLink: 'लिंक कॉपी हुआ',
+    resetDeviceLock: 'डिवाइस लॉक रीसेट करें',
+    deactivateLink: 'लिंक बंद करें',
+    reactivateLink: 'लिंक चालू करें',
+    linkDeactivated: 'लिंक बंद है',
+    partnerView: 'पार्टनर व्यू',
+    lockedByOwner: 'मालिक द्वारा लॉक',
+    vendorBillPortal: 'वेंडर बिल अपलोड पोर्टल',
+    selectVendorOpt: 'पंजीकृत वेंडर चुनें (वैकल्पिक)',
+    shopNamePlaceholder: 'दुकान / कंपनी का नाम',
+    invoicePlaceholder: 'इनवॉइस #',
+    otherCategoryOpt: 'अन्य (खुद लिखें)',
+    writeCategoryPlaceholder: 'अपनी काम की कैटेगरी लिखें',
+    totalAmountPlaceholder: 'कुल राशि (₹)',
+    attached: 'संलग्न',
+    submitBillBtn: 'मालिक को बिल भेजें',
+    syncingDrive: 'Drive A और B में सेव हो रहा है...',
+    checkBillStatus: 'बिल की स्थिति देखें',
+    enterInvoicePlaceholder: 'इनवॉइस # डालें (जैसे INV-2026-104)',
+    vendorNamePlaceholder: 'वेंडर / दुकान का नाम',
+    billOptionalPlaceholder: 'बिल # (वैकल्पिक)',
+    saveApprovedBill: 'मंजूर बिल सेव करें',
+    saveBill: 'बिल सेव करें',
+    save: 'सेव करें',
+    bankNamePlaceholder: 'बैंक का नाम',
+    nicknamePlaceholder: 'उपनाम (Nickname)',
+    last4Placeholder: 'आखिरी 4 अंक',
+    balancePlaceholder: 'बैलेंस (₹)',
+    saveBank: 'बैंक सेव करें',
+    addPartnerTitle: 'पार्टनर जोड़ें',
+    savePartner: 'पार्टनर सेव करें',
+    addEmployeeTitle: 'कर्मचारी जोड़ें',
+    rolePlaceholder: 'भूमिका (Role)',
+    saveEmployee: 'कर्मचारी सेव करें',
+    addVendorTitle: 'वेंडर जोड़ें',
+    phonePlaceholder: 'फोन नंबर',
+    saveVendor: 'वेंडर सेव करें',
+    approve: 'मंजूर करें',
+    reject: 'रद्द करें',
+    utrPlaceholder: 'UTR / ट्रांजैक्शन रेफरेंस #',
+    snapReceipt: 'रसीद की फोटो लें',
+    markPaidBtn: 'भुगतान हुआ चिह्नित करें और रसीद सेव करें',
+    syncingReceipt: 'रसीद सेव हो रही है...',
+    history: 'इतिहास',
+    confirmDelete: 'हटाने की पुष्टि करें',
+    removeConfirm: 'हटाएं',
+    cancel: 'रद्द करें',
+    delete: 'हटाएं',
+    accessBlockedTitle: 'एक्सेस ब्लॉक — फॉरवर्ड किया गया लिंक',
+    accessBlockedMsg: 'यह लिंक किसी दूसरे मोबाइल डिवाइस पर लॉक है।',
+    deactivatedTitle: 'मालिक द्वारा लिंक बंद किया गया',
+    deactivatedMsg: 'यह पोर्टल लिंक एडमिन द्वारा बंद कर दिया गया है। कृपया मालिक से संपर्क करें।',
+    syncSuccess: 'Drive A और B में सेव हुआ!',
+    noBillsFound: 'कोई बिल नहीं मिला।',
+    shareLinkTitle: 'शेयर करने योग्य पोर्टल लिंक',
+    shareLinkHint: 'नीचे कॉपी लिंक पर टैप करें, या बॉक्स पर दबाकर रखें और खुद कॉपी करें।',
+    shareBtn: 'लिंक शेयर करें',
+    noPartnersYet: 'अभी कोई पार्टनर नहीं जोड़ा गया है। लिंक बनाने के लिए एडमिन टैब से पार्टनर जोड़ें।',
+    noEmployeesYet: 'अभी कोई कर्मचारी नहीं जोड़ा गया है। लिंक बनाने के लिए एडमिन टैब से कर्मचारी जोड़ें।',
+  },
+  pa: {
+    appTitle: 'Crown Club Billing (ਕਰਾਊਨ ਕਲੱਬ ਬਿਲਿੰਗ)',
+    appSubtitle: 'ਡਿਊਲ ਗੂਗਲ ਡਰਾਈਵ ਕਨੈਕਟਡ',
+    ownerRole: 'ਮਾਲਕ (ਐਡਮਿਨ)',
+    vendorPortal: 'ਵੇਂਡਰ ਪੋਰਟਲ',
+    partnerPortal: 'ਪਾਰਟਨਰ ਪੋਰਟਲ',
+    employeePortal: 'ਕਰਮਚਾਰੀ ਪੋਰਟਲ',
+    homeTab: 'ਡੈਸ਼ਬੋਰਡ ਅਤੇ ਬਿੱਲ',
+    banksTab: 'ਬੈਂਕ ਖਾਤੇ',
+    partnersTab: 'ਪਾਰਟਨਰ ਅਧਿਕਾਰ',
+    employeesTab: 'ਕਰਮਚਾਰੀ',
+    vendorsTab: 'ਵੇਂਡਰ ਅਤੇ ਲਿੰਕ',
+    addNewBillBtn: 'ਨਵਾਂ ਬਿੱਲ ਜੋੜੋ',
+    addMoneyBtn: 'ਨਵਾਂ ਪੈਸਾ ਜੋੜੋ',
+    addBankBtn: 'ਬੈਂਕ ਖਾਤਾ ਜੋੜੋ',
+    addPartnerBtn: 'ਨਵਾਂ ਪਾਰਟਨਰ ਜੋੜੋ',
+    addEmployeeBtn: 'ਨਵਾਂ ਕਰਮਚਾਰੀ ਜੋੜੋ',
+    addVendorBtn: 'ਪੱਕਾ ਵੇਂਡਰ ਜੋੜੋ',
+    addCategoryBtn: 'ਕੈਟਾਗਰੀ ਜੋੜੋ',
+    totalMoneyIn: 'ਕੁੱਲ ਲਗਾਇਆ ਪੈਸਾ',
+    totalSpent: 'ਕੁੱਲ ਮਨਜ਼ੂਰ ਖਰਚ',
+    moneyLeft: 'ਬਚਿਆ ਪੈਸਾ',
+    pendingBills: 'ਮਨਜ਼ੂਰੀ ਲਈ ਬਿੱਲ',
+    takePhotoBtn: 'ਕੈਮਰੇ ਨਾਲ ਫੋਟੋ ਲਓ',
+    uploadFileBtn: 'ਗੈਲਰੀ / PDF',
+    approved: 'ਮਨਜ਼ੂਰ',
+    pending: 'ਬਾਕੀ',
+    rejected: 'ਰੱਦ',
+    paid: 'ਭੁਗਤਾਨ ਹੋਇਆ',
+    unpaid: 'ਭੁਗਤਾਨ ਬਾਕੀ',
+    sharedCategories: 'ਸਾਂਝੀਆਂ ਕੰਮ ਕੈਟਾਗਰੀਆਂ',
+    categoryPlaceholder: 'ਜਿਵੇਂ: ਪਲੰਬਿੰਗ, ਪੇਂਟ',
+    hideCharts: 'ਚਾਰਟ ਲੁਕਾਓ',
+    showCharts: 'ਚਾਰਟ ਦਿਖਾਓ',
+    spendingByCategory: 'ਕੈਟਾਗਰੀ ਮੁਤਾਬਕ ਮਨਜ਼ੂਰ ਖਰਚ',
+    bankBalances: 'ਬੈਂਕ ਬੈਲੇਂਸ',
+    searchPlaceholder: 'ਵੇਂਡਰ, ਬਿੱਲ #, ਵਿਅਕਤੀ ਲੱਭੋ...',
+    allStatus: 'ਸਾਰੀ ਸਥਿਤੀ',
+    allCategories: 'ਸਾਰੀਆਂ ਕੈਟਾਗਰੀਆਂ',
+    billLabel: 'ਬਿੱਲ',
+    receiptLabel: 'ਰਸੀਦ',
+    none: 'ਕੋਈ ਨਹੀਂ',
+    manage: 'ਪ੍ਰਬੰਧਨ ਕਰੋ',
+    byLabel: 'ਵੱਲੋਂ',
+    bankAccountsTitle: 'ਬੈਂਕ ਖਾਤੇ',
+    partnersTitle: 'ਪਾਰਟਨਰ ਅਤੇ ਡਿਵਾਈਸ-ਲਾਕ ਲਿੰਕ',
+    employeesTitle: 'ਕਰਮਚਾਰੀ ਅਤੇ ਡਿਵਾਈਸ-ਲਾਕ ਲਿੰਕ',
+    vendorsTitle: 'ਪੱਕੇ ਵੇਂਡਰ ਅਤੇ ਡਿਵਾਈਸ-ਲਾਕ ਲਿੰਕ',
+    viewInvestments: 'ਨਿਵੇਸ਼ ਦੇਖੋ',
+    viewExpenses: 'ਖਰਚ ਦੇਖੋ',
+    copyPartnerLink: 'ਪਾਰਟਨਰ ਲਿੰਕ ਕਾਪੀ ਕਰੋ',
+    copyEmployeeLink: 'ਕਰਮਚਾਰੀ ਲਿੰਕ ਕਾਪੀ ਕਰੋ',
+    copyVendorLink: 'ਵੇਂਡਰ ਲਿੰਕ ਕਾਪੀ ਕਰੋ',
+    copiedLink: 'ਲਿੰਕ ਕਾਪੀ ਹੋਇਆ',
+    resetDeviceLock: 'ਡਿਵਾਈਸ ਲਾਕ ਰੀਸੈਟ ਕਰੋ',
+    deactivateLink: 'ਲਿੰਕ ਬੰਦ ਕਰੋ',
+    reactivateLink: 'ਲਿੰਕ ਚਾਲੂ ਕਰੋ',
+    linkDeactivated: 'ਲਿੰਕ ਬੰਦ ਹੈ',
+    partnerView: 'ਪਾਰਟਨਰ ਵਿਊ',
+    lockedByOwner: 'ਮਾਲਕ ਵੱਲੋਂ ਲਾਕ',
+    vendorBillPortal: 'ਵੇਂਡਰ ਬਿੱਲ ਅਪਲੋਡ ਪੋਰਟਲ',
+    selectVendorOpt: 'ਰਜਿਸਟਰਡ ਵੇਂਡਰ ਚੁਣੋ (ਵਿਕਲਪਿਕ)',
+    shopNamePlaceholder: 'ਦੁਕਾਨ / ਕੰਪਨੀ ਦਾ ਨਾਮ',
+    invoicePlaceholder: 'ਇਨਵੌਇਸ #',
+    otherCategoryOpt: 'ਹੋਰ (ਖੁਦ ਲਿਖੋ)',
+    writeCategoryPlaceholder: 'ਆਪਣੀ ਕੰਮ ਦੀ ਕੈਟਾਗਰੀ ਲਿਖੋ',
+    totalAmountPlaceholder: 'ਕੁੱਲ ਰਕਮ (₹)',
+    attached: 'ਨੱਥੀ ਕੀਤਾ',
+    submitBillBtn: 'ਮਾਲਕ ਨੂੰ ਬਿੱਲ ਭੇਜੋ',
+    syncingDrive: 'Drive A ਅਤੇ B ਵਿੱਚ ਸੇਵ ਹੋ ਰਿਹਾ ਹੈ...',
+    checkBillStatus: 'ਬਿੱਲ ਦੀ ਸਥਿਤੀ ਦੇਖੋ',
+    enterInvoicePlaceholder: 'ਇਨਵੌਇਸ # ਪਾਓ (ਜਿਵੇਂ INV-2026-104)',
+    vendorNamePlaceholder: 'ਵੇਂਡਰ / ਦੁਕਾਨ ਦਾ ਨਾਮ',
+    billOptionalPlaceholder: 'ਬਿੱਲ # (ਵਿਕਲਪਿਕ)',
+    saveApprovedBill: 'ਮਨਜ਼ੂਰ ਬਿੱਲ ਸੇਵ ਕਰੋ',
+    saveBill: 'ਬਿੱਲ ਸੇਵ ਕਰੋ',
+    save: 'ਸੇਵ ਕਰੋ',
+    bankNamePlaceholder: 'ਬੈਂਕ ਦਾ ਨਾਮ',
+    nicknamePlaceholder: 'ਉਪਨਾਮ (Nickname)',
+    last4Placeholder: 'ਆਖਰੀ 4 ਅੰਕ',
+    balancePlaceholder: 'ਬੈਲੇਂਸ (₹)',
+    saveBank: 'ਬੈਂਕ ਸੇਵ ਕਰੋ',
+    addPartnerTitle: 'ਪਾਰਟਨਰ ਜੋੜੋ',
+    savePartner: 'ਪਾਰਟਨਰ ਸੇਵ ਕਰੋ',
+    addEmployeeTitle: 'ਕਰਮਚਾਰੀ ਜੋੜੋ',
+    rolePlaceholder: 'ਭੂਮਿਕਾ (Role)',
+    saveEmployee: 'ਕਰਮਚਾਰੀ ਸੇਵ ਕਰੋ',
+    addVendorTitle: 'ਵੇਂਡਰ ਜੋੜੋ',
+    phonePlaceholder: 'ਫੋਨ ਨੰਬਰ',
+    saveVendor: 'ਵੇਂਡਰ ਸੇਵ ਕਰੋ',
+    approve: 'ਮਨਜ਼ੂਰ ਕਰੋ',
+    reject: 'ਰੱਦ ਕਰੋ',
+    utrPlaceholder: 'UTR / ਟ੍ਰਾਂਜੈਕਸ਼ਨ ਰੈਫਰੈਂਸ #',
+    snapReceipt: 'ਰਸੀਦ ਦੀ ਫੋਟੋ ਲਓ',
+    markPaidBtn: 'ਭੁਗਤਾਨ ਹੋਇਆ ਮਾਰਕ ਕਰੋ ਅਤੇ ਰਸੀਦ ਸੇਵ ਕਰੋ',
+    syncingReceipt: 'ਰਸੀਦ ਸੇਵ ਹੋ ਰਹੀ ਹੈ...',
+    history: 'ਇਤਿਹਾਸ',
+    confirmDelete: 'ਹਟਾਉਣ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ',
+    removeConfirm: 'ਹਟਾਓ',
+    cancel: 'ਰੱਦ ਕਰੋ',
+    delete: 'ਹਟਾਓ',
+    accessBlockedTitle: 'ਐਕਸੈਸ ਬਲਾਕ — ਫਾਰਵਰਡ ਕੀਤਾ ਲਿੰਕ',
+    accessBlockedMsg: 'ਇਹ ਲਿੰਕ ਕਿਸੇ ਹੋਰ ਮੋਬਾਈਲ ਡਿਵਾਈਸ ਤੇ ਲਾਕ ਹੈ।',
+    deactivatedTitle: 'ਮਾਲਕ ਵੱਲੋਂ ਲਿੰਕ ਬੰਦ ਕੀਤਾ ਗਿਆ',
+    deactivatedMsg: 'ਇਹ ਪੋਰਟਲ ਲਿੰਕ ਐਡਮਿਨ ਵੱਲੋਂ ਬੰਦ ਕਰ ਦਿੱਤਾ ਗਿਆ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਮਾਲਕ ਨਾਲ ਸੰਪਰਕ ਕਰੋ।',
+    syncSuccess: 'Drive A ਅਤੇ B ਵਿੱਚ ਸੇਵ ਹੋਇਆ!',
+    noBillsFound: 'ਕੋਈ ਬਿੱਲ ਨਹੀਂ ਮਿਲਿਆ।',
+    shareLinkTitle: 'ਸ਼ੇਅਰ ਕਰਨ ਯੋਗ ਪੋਰਟਲ ਲਿੰਕ',
+    shareLinkHint: 'ਹੇਠਾਂ ਕਾਪੀ ਲਿੰਕ ਤੇ ਟੈਪ ਕਰੋ, ਜਾਂ ਬਾਕਸ ਤੇ ਦਬਾ ਕੇ ਖੁਦ ਕਾਪੀ ਕਰੋ।',
+    shareBtn: 'ਲਿੰਕ ਸ਼ੇਅਰ ਕਰੋ',
+    noPartnersYet: 'ਹਾਲੇ ਕੋਈ ਪਾਰਟਨਰ ਨਹੀਂ ਜੋੜਿਆ ਗਿਆ। ਲਿੰਕ ਬਣਾਉਣ ਲਈ ਐਡਮਿਨ ਟੈਬ ਤੋਂ ਪਾਰਟਨਰ ਜੋੜੋ।',
+    noEmployeesYet: 'ਹਾਲੇ ਕੋਈ ਕਰਮਚਾਰੀ ਨਹੀਂ ਜੋੜਿਆ ਗਿਆ। ਲਿੰਕ ਬਣਾਉਣ ਲਈ ਐਡਮਿਨ ਟੈਬ ਤੋਂ ਕਰਮਚਾਰੀ ਜੋੜੋ।',
+  },
+};
+
+// ============================================================================
+// 3. HELPERS
+// ============================================================================
+function formatINR(num) {
+  return '₹' + Number(num || 0).toLocaleString('en-IN');
+}
+
+function getOrCreateDeviceId() {
+  try {
+    let id = localStorage.getItem('ccb_device_id');
+    if (!id) {
+      id = 'dev_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      localStorage.setItem('ccb_device_id', id);
+    }
+    return id;
+  } catch {
+    return 'dev_session';
+  }
+}
+
+async function copyTextSafely(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // fallback below
+  }
+  try {
+    const textArea = document.createElement('textarea');
+    textArea.value = text;
+    textArea.style.position = 'fixed';
+    textArea.style.left = '-999999px';
+    textArea.style.top = '-999999px';
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textArea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const base64 = result.includes(',') ? result.split(',')[1] : result;
+      resolve(base64);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadToDualGoogleDrives(file, meta) {
+  if (!file) return { ok: false, skipped: true };
+  try {
+    const base64Data = await fileToBase64(file);
+    const payload = {
+      roleFolder: meta.roleFolder || 'Admin',
+      personName: meta.personName || 'General',
+      date: meta.date || new Date().toISOString().slice(0, 10),
+      vendorName: meta.vendorName || 'Vendor',
+      invoiceNumber: meta.invoiceNumber || 'BILL',
+      docType: meta.docType || 'bill',
+      fileName: file.name,
+      mimeType: file.type || 'image/jpeg',
+      base64Data,
+    };
+
+    const send = async (url) => {
+      if (!url) return { ok: false, skipped: true };
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+      });
+      return res.json();
+    };
+
+    const [primary, backup] = await Promise.allSettled([
+      send(DRIVE_VAULTS.primaryWebAppUrl),
+      send(DRIVE_VAULTS.backupWebAppUrl),
+    ]);
+
+    return {
+      ok: true,
+      primary: primary.status === 'fulfilled' ? primary.value : { ok: false },
+      backup: backup.status === 'fulfilled' ? backup.value : { ok: false },
+    };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function StatusPill({ status, t }) {
+  const styles = {
+    approved: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    pending: 'bg-amber-100 text-amber-800 border-amber-200',
+    rejected: 'bg-rose-100 text-rose-800 border-rose-200',
+    paid: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+    unpaid: 'bg-slate-200 text-slate-700 border-slate-300',
+  };
+  return (
+    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${styles[status] || styles.pending}`}>
+      {t[status] || status}
+    </span>
+  );
+}
+
+// ============================================================================
+// 4. MAIN APP COMPONENT
+// ============================================================================
+export default function App() {
+  const [lang, setLang] = useState('en');
+  const t = UI_TEXT[lang] || UI_TEXT.en;
+
+  const [activeRole, setActiveRole] = useState('admin');
+  const [adminTab, setAdminTab] = useState('home');
+
+  const [categories, setCategories] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('ccb_categories') || 'null') || INITIAL_CATEGORIES; } catch { return INITIAL_CATEGORIES; }
+  });
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [banks, setBanks] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('ccb_banks') || 'null') || INITIAL_BANKS; } catch { return INITIAL_BANKS; }
+  });
+  const [partners, setPartners] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('ccb_partners') || 'null') || INITIAL_PARTNERS; } catch { return INITIAL_PARTNERS; }
+  });
+  const [employees, setEmployees] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('ccb_employees') || 'null') || INITIAL_EMPLOYEES; } catch { return INITIAL_EMPLOYEES; }
+  });
+  const [vendors, setVendors] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('ccb_vendors') || 'null') || INITIAL_VENDORS; } catch { return INITIAL_VENDORS; }
+  });
+  const [investments, setInvestments] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('ccb_investments') || 'null') || INITIAL_INVESTMENTS; } catch { return INITIAL_INVESTMENTS; }
+  });
+  const [bills, setBills] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('ccb_bills') || 'null') || INITIAL_BILLS; } catch { return INITIAL_BILLS; }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('ccb_categories', JSON.stringify(categories));
+      localStorage.setItem('ccb_banks', JSON.stringify(banks));
+      localStorage.setItem('ccb_partners', JSON.stringify(partners));
+      localStorage.setItem('ccb_employees', JSON.stringify(employees));
+      localStorage.setItem('ccb_vendors', JSON.stringify(vendors));
+      localStorage.setItem('ccb_investments', JSON.stringify(investments));
+      localStorage.setItem('ccb_bills', JSON.stringify(bills));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [categories, banks, partners, employees, vendors, investments, bills]);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [showCharts, setShowCharts] = useState(true);
+
+  const [showAddBillModal, setShowAddBillModal] = useState(false);
+  const [showAddMoneyModal, setShowAddMoneyModal] = useState(false);
+  const [showAddBankModal, setShowAddBankModal] = useState(false);
+  const [showAddPartnerModal, setShowAddPartnerModal] = useState(false);
+  const [showAddEmployeeModal, setShowAddEmployeeModal] = useState(false);
+  const [showAddVendorModal, setShowAddVendorModal] = useState(false);
+  const [inspectBill, setInspectBill] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [shareModal, setShareModal] = useState(null);
+
+  const [copiedId, setCopiedId] = useState(null);
+  const [toast, setToast] = useState('');
+  const [blockedLinkInfo, setBlockedLinkInfo] = useState(false);
+  const [deactivatedLinkInfo, setDeactivatedLinkInfo] = useState(false);
+
+  const [deviceLocks, setDeviceLocks] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('ccb_device_locks') || '{}');
+    } catch {
+      return {};
+    }
+  });
+
+  const [deactivatedLinks, setDeactivatedLinks] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('ccb_deactivated_links') || '{}');
+    } catch {
+      return {};
+    }
+  });
+
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 2500);
+  };
+
+  // Detect shareable portal links, enforce deactivation & first-device lock
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const role = params.get('role');
+      const id = params.get('id');
+      if (role && id) {
+        const lockKey = `${role}:${id}`;
+        const savedDeactivated = JSON.parse(localStorage.getItem('ccb_deactivated_links') || '{}');
+        if (savedDeactivated[lockKey]) {
+          setDeactivatedLinkInfo(true);
+          return;
+        }
+        const currentDevice = getOrCreateDeviceId();
+        const savedLocks = JSON.parse(localStorage.getItem('ccb_device_locks') || '{}');
+        if (savedLocks[lockKey] && savedLocks[lockKey] !== currentDevice) {
+          setBlockedLinkInfo(true);
+          return;
+        }
+        if (!savedLocks[lockKey]) {
+          savedLocks[lockKey] = currentDevice;
+          localStorage.setItem('ccb_device_locks', JSON.stringify(savedLocks));
+          setDeviceLocks(savedLocks);
+        }
+        if (role === 'partner') setActiveRole(id);
+        if (role === 'employee') setActiveRole(id);
+        if (role === 'vendor') setActiveRole('vendor');
+      }
+    } catch {
+      // ignore URL parsing errors
+    }
+  }, []);
+
+  const totalMoneyIn = useMemo(() => investments.reduce((s, i) => s + Number(i.amount || 0), 0), [investments]);
+  const totalApprovedSpend = useMemo(
+    () => bills.filter((b) => b.approvalStatus === 'approved').reduce((s, b) => s + Number(b.totalAmount || 0), 0),
+    [bills]
+  );
+  const moneyLeft = totalMoneyIn - totalApprovedSpend;
+  const pendingCount = useMemo(() => bills.filter((b) => b.approvalStatus === 'pending').length, [bills]);
+
+  const spendingByCategory = useMemo(() => {
+    const map = {};
+    bills
+      .filter((b) => b.approvalStatus === 'approved')
+      .forEach((b) => {
+        map[b.category] = (map[b.category] || 0) + Number(b.totalAmount || 0);
+      });
+    return Object.entries(map).sort((a, b) => b[1] - a[1]);
+  }, [bills]);
+
+  const filteredBills = useMemo(() => {
+    return bills.filter((b) => {
+      const q = searchQuery.trim().toLowerCase();
+      const matchQuery =
+        !q ||
+        b.vendorName.toLowerCase().includes(q) ||
+        b.invoiceNumber.toLowerCase().includes(q) ||
+        (b.submittedByName || '').toLowerCase().includes(q);
+      const matchStatus =
+        statusFilter === 'ALL' || b.approvalStatus === statusFilter || b.settlementStatus === statusFilter;
+      const matchCat = categoryFilter === 'ALL' || b.category === categoryFilter;
+      return matchQuery && matchStatus && matchCat;
+    });
+  }, [bills, searchQuery, statusFilter, categoryFilter]);
+
+  const activePartner = partners.find((p) => p.id === activeRole);
+  const activeEmployee = employees.find((e) => e.id === activeRole);
+
+  // CRUD Handlers
+  const ensureCategorySaved = (cat) => {
+    const clean = String(cat || '').trim();
+    if (clean && !categories.includes(clean)) {
+      setCategories((prev) => [...prev, clean]);
+    }
+  };
+
+  const handleAddCategory = (e) => {
+    e.preventDefault();
+    if (!newCategoryName.trim()) return;
+    ensureCategorySaved(newCategoryName);
+    setNewCategoryName('');
+  };
+
+  const handleAddBill = (billData) => {
+    ensureCategorySaved(billData.category);
+    const newBill = {
+      id: 'bill-' + Date.now(),
+      vendorName: billData.vendorName,
+      invoiceNumber: billData.invoiceNumber || `BILL-${Math.floor(100 + Math.random() * 900)}`,
+      category: billData.category,
+      totalAmount: Number(billData.totalAmount),
+      date: new Date().toISOString().slice(0, 10),
+      paymentMode: billData.paymentMode || 'UPI',
+      submittedByRole: activeRole,
+      submittedByName:
+        activeRole === 'admin'
+          ? t.ownerRole
+          : activePartner?.name || activeEmployee?.name || billData.vendorName,
+      approvalStatus: activeRole === 'admin' ? 'approved' : 'pending',
+      settlementStatus: 'unpaid',
+      invoiceFile: billData.invoiceFile || null,
+      receiptFile: null,
+      utr: '',
+      history: [`Submitted (${billData.vendorName})`],
+    };
+    setBills((prev) => [newBill, ...prev]);
+    setShowAddBillModal(false);
+    showToast(t.saveBill + ' ✓');
+  };
+
+  const handleUpdateBill = (id, patch) => {
+    setBills((prev) =>
+      prev.map((b) => {
+        if (b.id !== id) return b;
+        const nextHistory = [...(b.history || [])];
+        if (patch.approvalStatus) nextHistory.push(`Status → ${patch.approvalStatus}`);
+        if (patch.settlementStatus === 'paid') nextHistory.push(`Paid ${patch.utr ? `(${patch.utr})` : ''}`);
+        const updated = { ...b, ...patch, history: nextHistory };
+        if (inspectBill?.id === id) setInspectBill(updated);
+        return updated;
+      })
+    );
+  };
+
+  const handleAddMoney = ({ contributor, amount, bankId }) => {
+    setInvestments((prev) => [
+      { id: 'inv-' + Date.now(), contributor, amount, bankId, date: new Date().toISOString().slice(0, 10) },
+      ...prev,
+    ]);
+    if (bankId !== 'CASH') {
+      setBanks((prev) => prev.map((b) => (b.id === bankId ? { ...b, balance: b.balance + amount } : b)));
+    }
+    setShowAddMoneyModal(false);
+  };
+
+  const handleAddBank = (bank) => {
+    setBanks((prev) => [...prev, { id: 'bank-' + Date.now(), ...bank }]);
+    setShowAddBankModal(false);
+  };
+
+  const handleAddPartner = ({ name }) => {
+    setPartners((prev) => [
+      ...prev,
+      { id: 'partner-' + Date.now(), name, canViewInvestments: false, canViewExpenses: true, linkActive: true },
+    ]);
+    setShowAddPartnerModal(false);
+  };
+
+  const handleAddEmployee = ({ name, role }) => {
+    setEmployees((prev) => [...prev, { id: 'emp-' + Date.now(), name, role, linkActive: true }]);
+    setShowAddEmployeeModal(false);
+  };
+
+  const handleAddVendor = (vendor) => {
+    setVendors((prev) => [...prev, { id: 'vendor-' + Date.now(), ...vendor, linkActive: true }]);
+    setShowAddVendorModal(false);
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteTarget) return;
+    if (deleteTarget.type === 'bank') setBanks((prev) => prev.filter((x) => x.id !== deleteTarget.id));
+    if (deleteTarget.type === 'partner') setPartners((prev) => prev.filter((x) => x.id !== deleteTarget.id));
+    if (deleteTarget.type === 'employee') setEmployees((prev) => prev.filter((x) => x.id !== deleteTarget.id));
+    if (deleteTarget.type === 'vendor') setVendors((prev) => prev.filter((x) => x.id !== deleteTarget.id));
+    setDeleteTarget(null);
+  };
+
+  const buildPortalLink = (role, id) => {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('role', role);
+      url.searchParams.set('id', id);
+      return url.toString();
+    } catch {
+      return `?role=${role}&id=${id}`;
+    }
+  };
+
+  const handleCopyLink = async (id, url, label) => {
+    const ok = await copyTextSafely(url);
+    setShareModal({ label, url });
+    if (ok) {
+      setCopiedId(id);
+      showToast(`${t.copiedLink}: ${label}`);
+      setTimeout(() => setCopiedId(null), 2000);
+    }
+  };
+
+  const handleToggleLinkActive = (lockKey, name) => {
+    const next = { ...deactivatedLinks };
+    const isNowDeactivated = !next[lockKey];
+    if (isNowDeactivated) {
+      next[lockKey] = true;
+    } else {
+      delete next[lockKey];
+    }
+    setDeactivatedLinks(next);
+    try {
+      localStorage.setItem('ccb_deactivated_links', JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+    showToast(`${isNowDeactivated ? t.deactivateLink : t.reactivateLink}: ${name}`);
+  };
+
+  const handleResetDeviceLock = (lockKey, name) => {
+    const next = { ...deviceLocks };
+    delete next[lockKey];
+    setDeviceLocks(next);
+    try {
+      localStorage.setItem('ccb_device_locks', JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+    showToast(`${t.resetDeviceLock}: ${name}`);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-100 text-slate-900 pb-16">
+      {/* Deactivated Link Overlay */}
+      {deactivatedLinkInfo && (
+        <div className="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-3 shadow-2xl">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center">
+              <Ban className="w-7 h-7" />
+            </div>
+            <h2 className="text-lg font-black">{t.deactivatedTitle}</h2>
+            <p className="text-xs text-slate-600">{t.deactivatedMsg}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Blocked Forwarded Link Overlay */}
+      {blockedLinkInfo && (
+        <div className="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-3 shadow-2xl">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center">
+              <Lock className="w-7 h-7" />
+            </div>
+            <h2 className="text-lg font-black">{t.accessBlockedTitle}</h2>
+            <p className="text-xs text-slate-600">{t.accessBlockedMsg}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Toast */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-extrabold shadow-xl">
+          {toast}
+        </div>
+      )}
+
+      {/* Header */}
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-sm sm:text-base font-black leading-tight">{t.appTitle}</h1>
+              <p className="text-[11px] text-slate-500 font-semibold">{t.appSubtitle}</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Language Switcher */}
+            <div className="flex items-center bg-slate-100 rounded-xl p-1 gap-0.5">
+              <Globe className="w-3.5 h-3.5 text-slate-500 mx-1" />
+              {[
+                { code: 'en', label: 'EN' },
+                { code: 'hi', label: 'हिंदी' },
+                { code: 'pa', label: 'ਪੰਜਾਬੀ' },
+              ].map((l) => (
+                <button
+                  key={l.code}
+                  type="button"
+                  onClick={() => setLang(l.code)}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-black transition ${
+                    lang === l.code ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Physical Role Switcher Buttons */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setActiveRole('admin')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                  activeRole === 'admin'
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                {t.ownerRole}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveRole(partners[0]?.id || 'partner_portal')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                  activeRole === 'partner_portal' || activePartner
+                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                    : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100'
+                }`}
+              >
+                {t.partnerPortal}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveRole(employees[0]?.id || 'employee_portal')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                  activeRole === 'employee_portal' || activeEmployee
+                    ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-sm'
+                    : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                }`}
+              >
+                {t.employeePortal}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveRole('vendor')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                  activeRole === 'vendor'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                {t.vendorPortal}
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 py-5 space-y-5">
+        {/* ==================== ADMIN VIEW ==================== */}
+        {activeRole === 'admin' && (
+          <div className="space-y-5">
+            {/* Admin Tabs */}
+            <div className="flex flex-wrap gap-2">
+              {[
+                { id: 'home', label: t.homeTab, icon: Receipt },
+                { id: 'banks', label: t.banksTab, icon: Building2 },
+                { id: 'partners', label: t.partnersTab, icon: Users },
+                { id: 'employees', label: t.employeesTab, icon: UserPlus },
+                { id: 'vendors', label: t.vendorsTab, icon: Wallet },
+              ].map((tab) => {
+                const Icon = tab.icon;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setAdminTab(tab.id)}
+                    className={`px-3.5 py-2 rounded-2xl text-xs font-extrabold flex items-center gap-1.5 transition ${
+                      adminTab === tab.id
+                        ? 'bg-slate-900 text-white shadow-sm'
+                        : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {adminTab === 'home' && (
+              <div className="space-y-5">
+                {/* Summary KPIs */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="bg-white rounded-3xl border border-slate-200 p-4">
+                    <div className="text-[11px] font-bold text-slate-500">{t.totalMoneyIn}</div>
+                    <div className="text-xl font-black text-emerald-700 mt-1">{formatINR(totalMoneyIn)}</div>
+                  </div>
+                  <div className="bg-white rounded-3xl border border-slate-200 p-4">
+                    <div className="text-[11px] font-bold text-slate-500">{t.totalSpent}</div>
+                    <div className="text-xl font-black text-slate-900 mt-1">{formatINR(totalApprovedSpend)}</div>
+                  </div>
+                  <div className="bg-white rounded-3xl border border-slate-200 p-4">
+                    <div className="text-[11px] font-bold text-slate-500">{t.moneyLeft}</div>
+                    <div className="text-xl font-black text-indigo-700 mt-1">{formatINR(moneyLeft)}</div>
+                  </div>
+                  <div className="bg-white rounded-3xl border border-slate-200 p-4">
+                    <div className="text-[11px] font-bold text-slate-500">{t.pendingBills}</div>
+                    <div className="text-xl font-black text-amber-600 mt-1">{pendingCount}</div>
+                  </div>
+                </div>
+
+                {/* Quick Actions */}
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddBillModal(true)}
+                    className="px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-xs font-black flex items-center gap-1.5 shadow-sm"
+                  >
+                    <Plus className="w-4 h-4" />
+                    {t.addNewBillBtn}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddMoneyModal(true)}
+                    className="px-4 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-black flex items-center gap-1.5 shadow-sm"
+                  >
+                    <Plus className="w-4 h-4" />
+                    {t.addMoneyBtn}
+                  </button>
+                </div>
+
+                {/* Shared Categories */}
+                <div className="bg-white rounded-3xl border border-slate-200 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="text-sm font-black flex items-center gap-1.5">
+                      <Tag className="w-4 h-4 text-indigo-600" />
+                      {t.sharedCategories}
+                    </h3>
+                    <form onSubmit={handleAddCategory} className="flex gap-2">
+                      <input
+                        type="text"
+                        value={newCategoryName}
+                        onChange={(e) => setNewCategoryName(e.target.value)}
+                        placeholder={t.categoryPlaceholder}
+                        className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-bold"
+                      />
+                      <button type="submit" className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">
+                        {t.addCategoryBtn}
+                      </button>
+                    </form>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {categories.map((c) => (
+                      <span key={c} className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">
+                        {c}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Toggle Charts */}
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setShowCharts((v) => !v)}
+                    className="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-extrabold flex items-center gap-1.5"
+                  >
+                    {showCharts ? <LayoutGrid className="w-4 h-4" /> : <PieChart className="w-4 h-4" />}
+                    {showCharts ? t.hideCharts : t.showCharts}
+                  </button>
+                </div>
+
+                {showCharts && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="bg-white rounded-3xl border border-slate-200 p-4 space-y-2.5">
+                      <h3 className="text-sm font-black">{t.spendingByCategory}</h3>
+                      {spendingByCategory.map(([cat, amt]) => {
+                        const pct = totalApprovedSpend ? Math.round((amt / totalApprovedSpend) * 100) : 0;
+                        return (
+                          <div key={cat} className="space-y-1">
+                            <div className="flex justify-between text-xs font-bold">
+                              <span>{cat}</span>
+                              <span>{formatINR(amt)} ({pct}%)</span>
+                            </div>
+                            <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                              <div className="h-full bg-indigo-600 rounded-full" style={{ width: `${pct}%` }} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="bg-white rounded-3xl border border-slate-200 p-4 space-y-2.5">
+                      <h3 className="text-sm font-black">{t.bankBalances}</h3>
+                      {banks.map((b) => (
+                        <div key={b.id} className="flex justify-between items-center p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold">
+                          <span>{b.name} (•••• {b.last4})</span>
+                          <span className="text-emerald-700 font-black">{formatINR(b.balance)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Bills Ledger */}
+                <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative flex-1 min-w-[200px]">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder={t.searchPlaceholder}
+                        className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
+                      />
+                    </div>
+                    <select
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
+                    >
+                      <option value="ALL">{t.allStatus}</option>
+                      <option value="pending">{t.pending}</option>
+                      <option value="approved">{t.approved}</option>
+                      <option value="rejected">{t.rejected}</option>
+                      <option value="paid">{t.paid}</option>
+                      <option value="unpaid">{t.unpaid}</option>
+                    </select>
+                    <select
+                      value={categoryFilter}
+                      onChange={(e) => setCategoryFilter(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
+                    >
+                      <option value="ALL">{t.allCategories}</option>
+                      {categories.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {filteredBills.length === 0 && (
+                      <div className="text-center text-xs text-slate-500 py-6 font-bold">{t.noBillsFound}</div>
+                    )}
+                    {filteredBills.map((bill) => (
+                      <div key={bill.id} className="p-3.5 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60">
+                        <div>
+                          <div className="font-black text-sm">{bill.vendorName}</div>
+                          <div className="text-[11px] text-slate-500 font-semibold">
+                            {bill.invoiceNumber} • {bill.category} • {t.byLabel} {bill.submittedByName}
+                          </div>
+                          <div className="text-[10px] font-bold text-slate-600 mt-1 flex flex-wrap gap-2">
+                            <span><FileText className="w-3 h-3 inline mr-0.5" />{t.billLabel}: {bill.invoiceFile || t.none}</span>
+                            <span><CheckCircle2 className="w-3 h-3 inline mr-0.5 text-emerald-600" />{t.receiptLabel}: {bill.receiptFile || t.pending}</span>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-black mr-1">{formatINR(bill.totalAmount)}</span>
+                          <StatusPill status={bill.approvalStatus} t={t} />
+                          <StatusPill status={bill.settlementStatus} t={t} />
+                          <button
+                            type="button"
+                            onClick={() => setInspectBill(bill)}
+                            className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold flex items-center gap-1"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            {t.manage}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== BANKS TAB ==================== */}
+            {adminTab === 'banks' && (
+              <div className="space-y-4">
+                <div className="flex justify-between items-center">
+                  <h2 className="text-lg font-black">{t.bankAccountsTitle}</h2>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddBankModal(true)}
+                    className="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-extrabold flex items-center gap-1"
+                  >
+                    <Plus className="w-4 h-4" />
+                    {t.addBankBtn}
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {banks.map((b) => (
+                    <div key={b.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
+                      <div className="flex justify-between items-start gap-2">
+                        <div>
+                          <div className="font-black text-sm">{b.name}</div>
+                          <div className="text-xs text-slate-500">{b.nickname} • •••• {b.last4}</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget({ type: 'bank', id: b.id, name: b.name })}
+                          className="p-1.5 rounded-lg bg-rose-50 text-rose-700"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <div className="text-xl font-black text-emerald-700">{formatINR(b.balance)}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ==================== PARTNERS TAB ==================== */}
+            {adminTab === 'partners' && (
+              <div className="space-y-4">
+                <div className="flex justify-between items-center">
+                  <h2 className="text-lg font-black">{t.partnersTitle}</h2>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddPartnerModal(true)}
+                    className="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-extrabold flex items-center gap-1"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    {t.addPartnerBtn}
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {partners.map((p) => {
+                    const lockKey = `partner:${p.id}`;
+                    const isDeactivated = !!deactivatedLinks[lockKey];
+                    return (
+                      <div key={p.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                        <div className="flex justify-between items-center gap-2">
+                          <div>
+                            <span className="font-black text-sm">{p.name}</span>
+                            {isDeactivated && (
+                              <span className="ml-2 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black uppercase">
+                                {t.linkDeactivated}
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget({ type: 'partner', id: p.id, name: p.name })}
+                            className="p-1.5 rounded-lg bg-rose-50 text-rose-700"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPartners((prev) => prev.map((x) => (x.id === p.id ? { ...x, canViewInvestments: !x.canViewInvestments } : x)))}
+                          className={`w-full py-2 px-3 rounded-xl text-xs font-extrabold flex justify-between items-center ${p.canViewInvestments ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-600'}`}
+                        >
+                          <span>{t.viewInvestments}</span>
+                          {p.canViewInvestments ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPartners((prev) => prev.map((x) => (x.id === p.id ? { ...x, canViewExpenses: !x.canViewExpenses } : x)))}
+                          className={`w-full py-2 px-3 rounded-xl text-xs font-extrabold flex justify-between items-center ${p.canViewExpenses ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-600'}`}
+                        >
+                          <span>{t.viewExpenses}</span>
+                          {p.canViewExpenses ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isDeactivated}
+                          onClick={() => handleCopyLink(p.id, buildPortalLink('partner', p.id), p.name)}
+                          className={`w-full py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 ${isDeactivated ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-indigo-600 text-white'}`}
+                        >
+                          {copiedId === p.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedId === p.id ? t.copiedLink : t.copyPartnerLink}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleLinkActive(lockKey, p.name)}
+                          className={`w-full py-1.5 rounded-xl text-[11px] font-extrabold border flex items-center justify-center gap-1 ${isDeactivated ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}
+                        >
+                          {isDeactivated ? <RotateCcw className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
+                          {isDeactivated ? t.reactivateLink : t.deactivateLink}
+                        </button>
+                        {deviceLocks[lockKey] && (
+                          <button
+                            type="button"
+                            onClick={() => handleResetDeviceLock(lockKey, p.name)}
+                            className="w-full py-1.5 rounded-xl bg-amber-50 text-amber-800 text-[11px] font-extrabold border border-amber-200"
+                          >
+                            {t.resetDeviceLock}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* ==================== EMPLOYEES TAB ==================== */}
+            {adminTab === 'employees' && (
+              <div className="space-y-4">
+                <div className="flex justify-between items-center">
+                  <h2 className="text-lg font-black">{t.employeesTitle}</h2>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddEmployeeModal(true)}
+                    className="px-3.5 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold flex items-center gap-1"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    {t.addEmployeeBtn}
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {employees.map((e) => {
+                    const lockKey = `employee:${e.id}`;
+                    const isDeactivated = !!deactivatedLinks[lockKey];
+                    return (
+                      <div key={e.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                        <div className="flex justify-between items-center">
+                          <div>
+                            <div className="font-black text-sm">
+                              {e.name}
+                              {isDeactivated && (
+                                <span className="ml-2 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black uppercase">
+                                  {t.linkDeactivated}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs text-slate-500">{e.role}</div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget({ type: 'employee', id: e.id, name: e.name })}
+                            className="p-1.5 rounded-lg bg-rose-50 text-rose-700"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isDeactivated}
+                          onClick={() => handleCopyLink(e.id, buildPortalLink('employee', e.id), e.name)}
+                          className={`w-full py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 ${isDeactivated ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-amber-500 text-slate-950'}`}
+                        >
+                          {copiedId === e.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedId === e.id ? t.copiedLink : t.copyEmployeeLink}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleLinkActive(lockKey, e.name)}
+                          className={`w-full py-1.5 rounded-xl text-[11px] font-extrabold border flex items-center justify-center gap-1 ${isDeactivated ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}
+                        >
+                          {isDeactivated ? <RotateCcw className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
+                          {isDeactivated ? t.reactivateLink : t.deactivateLink}
+                        </button>
+                        {deviceLocks[lockKey] && (
+                          <button
+                            type="button"
+                            onClick={() => handleResetDeviceLock(lockKey, e.name)}
+                            className="w-full py-1.5 rounded-xl bg-amber-50 text-amber-800 text-[11px] font-extrabold border border-amber-200"
+                          >
+                            {t.resetDeviceLock}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* ==================== VENDORS TAB ==================== */}
+            {adminTab === 'vendors' && (
+              <div className="space-y-4">
+                <div className="flex justify-between items-center">
+                  <h2 className="text-lg font-black">{t.vendorsTitle}</h2>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddVendorModal(true)}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold flex items-center gap-1"
+                  >
+                    <Plus className="w-4 h-4" />
+                    {t.addVendorBtn}
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {vendors.map((v) => {
+                    const lockKey = `vendor:${v.id}`;
+                    const isDeactivated = !!deactivatedLinks[lockKey];
+                    return (
+                      <div key={v.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                        <div className="flex justify-between items-center">
+                          <div>
+                            <div className="font-black text-sm">
+                              {v.name}
+                              {isDeactivated && (
+                                <span className="ml-2 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black uppercase">
+                                  {t.linkDeactivated}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs text-slate-500">{v.phone || t.none} • {v.defaultCategory}</div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget({ type: 'vendor', id: v.id, name: v.name })}
+                            className="p-1.5 rounded-lg bg-rose-50 text-rose-700"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isDeactivated}
+                          onClick={() => handleCopyLink(v.id, buildPortalLink('vendor', v.id), v.name)}
+                          className={`w-full py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 ${isDeactivated ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-emerald-600 text-white'}`}
+                        >
+                          {copiedId === v.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedId === v.id ? t.copiedLink : t.copyVendorLink}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleLinkActive(lockKey, v.name)}
+                          className={`w-full py-1.5 rounded-xl text-[11px] font-extrabold border flex items-center justify-center gap-1 ${isDeactivated ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}
+                        >
+                          {isDeactivated ? <RotateCcw className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
+                          {isDeactivated ? t.reactivateLink : t.deactivateLink}
+                        </button>
+                        {deviceLocks[lockKey] && (
+                          <button
+                            type="button"
+                            onClick={() => handleResetDeviceLock(lockKey, v.name)}
+                            className="w-full py-1.5 rounded-xl bg-amber-50 text-amber-800 text-[11px] font-extrabold border border-amber-200"
+                          >
+                            {t.resetDeviceLock}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ==================== PARTNER PORTAL (EMPTY STATE) ==================== */}
+        {activeRole === 'partner_portal' && (
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 text-center space-y-3">
+            <h2 className="text-lg font-black text-indigo-700">{t.partnerPortal}</h2>
+            <p className="text-xs text-slate-600 max-w-md mx-auto">{t.noPartnersYet}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveRole('admin');
+                setAdminTab('partners');
+                setShowAddPartnerModal(true);
+              }}
+              className="px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-xs font-black inline-flex items-center gap-1.5"
+            >
+              <UserPlus className="w-4 h-4" />
+              {t.addPartnerBtn}
+            </button>
+          </div>
+        )}
+
+        {/* ==================== PARTNER VIEW ==================== */}
+        {activePartner && (
+          <div className="space-y-4">
+            <div className="bg-white rounded-3xl border border-slate-200 p-5 flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <div className="text-xs font-extrabold text-indigo-700 uppercase">{t.partnerView}</div>
+                <h2 className="text-xl font-black">{activePartner.name}</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddBillModal(true)}
+                className="px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-sm font-black flex items-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" />
+                {t.addNewBillBtn}
+              </button>
+            </div>
+            <div className="bg-white rounded-3xl border border-slate-200 p-4 flex items-center justify-between text-xs font-bold">
+              <span>{t.totalMoneyIn}</span>
+              <span>{activePartner.canViewInvestments ? formatINR(totalMoneyIn) : t.lockedByOwner}</span>
+            </div>
+            <div className="bg-white rounded-3xl border border-slate-200 p-4 flex items-center justify-between text-xs font-bold">
+              <span>{t.totalSpent}</span>
+              <span>{activePartner.canViewExpenses ? formatINR(totalApprovedSpend) : t.lockedByOwner}</span>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== EMPLOYEE PORTAL (EMPTY STATE) ==================== */}
+        {activeRole === 'employee_portal' && (
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 text-center space-y-3">
+            <h2 className="text-lg font-black text-amber-700">{t.employeePortal}</h2>
+            <p className="text-xs text-slate-600 max-w-md mx-auto">{t.noEmployeesYet}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveRole('admin');
+                setAdminTab('employees');
+                setShowAddEmployeeModal(true);
+              }}
+              className="px-4 py-2.5 rounded-2xl bg-amber-500 text-slate-950 text-xs font-black inline-flex items-center gap-1.5"
+            >
+              <UserPlus className="w-4 h-4" />
+              {t.addEmployeeBtn}
+            </button>
+          </div>
+        )}
+
+        {/* ==================== EMPLOYEE VIEW ==================== */}
+        {activeEmployee && (
+          <div className="bg-white rounded-3xl border border-slate-200 p-5 flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <div className="text-xs font-extrabold text-amber-700 uppercase">{t.employeePortal}</div>
+              <h2 className="text-xl font-black">{activeEmployee.name}</h2>
+              <p className="text-xs text-slate-500">{activeEmployee.role}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAddBillModal(true)}
+              className="px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-sm font-black flex items-center gap-1.5"
+            >
+              <Plus className="w-4 h-4" />
+              {t.addNewBillBtn}
+            </button>
+          </div>
+        )}
+
+        {/* ==================== VENDOR PORTAL ==================== */}
+        {activeRole === 'vendor' && (
+          <VendorSimplePortal
+            t={t}
+            vendors={vendors}
+            categories={categories}
+            bills={bills}
+            onSubmit={handleAddBill}
+            showToast={showToast}
+          />
+        )}
+      </main>
+
+      {/* Modals */}
+      {shareModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center">
+              <h3 className="text-base font-black">{t.shareLinkTitle}</h3>
+              <button type="button" onClick={() => setShareModal(null)} className="p-1.5 rounded-lg bg-slate-100">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="text-xs font-bold text-slate-600">{shareModal.label}</div>
+            <input
+              type="text"
+              readOnly
+              value={shareModal.url}
+              onFocus={(e) => e.target.select()}
+              className="w-full rounded-xl border border-indigo-300 bg-indigo-50/40 px-3 py-2.5 text-xs font-bold text-slate-900"
+            />
+            <p className="text-[11px] text-slate-500">{t.shareLinkHint}</p>
+            <button
+              type="button"
+              onClick={async () => {
+                if (navigator.share) {
+                  try {
+                    await navigator.share({
+                      title: `${t.appTitle} — ${shareModal.label}`,
+                      text: `Open your ${shareModal.label} portal link for ${t.appTitle}:`,
+                      url: shareModal.url,
+                    });
+                  } catch {
+                    // user cancelled share sheet
+                  }
+                } else {
+                  const ok = await copyTextSafely(shareModal.url);
+                  if (ok) showToast(`${t.copiedLink}: ${shareModal.label}`);
+                }
+              }}
+              className="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center justify-center gap-1.5"
+            >
+              <Share2 className="w-4 h-4" />
+              {t.shareBtn}
+            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await copyTextSafely(shareModal.url);
+                  if (ok) showToast(`${t.copiedLink}: ${shareModal.label}`);
+                }}
+                className="py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black flex items-center justify-center gap-1"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                {t.copiedLink.replace('Copied', 'Copy')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShareModal(null)}
+                className="py-2.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-extrabold"
+              >
+                {t.cancel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showAddBillModal && (
+        <EasyAddBillModal
+          t={t}
+          isAdmin={activeRole === 'admin'}
+          roleFolder={activeRole === 'admin' ? 'Admin' : activePartner ? 'Partners' : 'Employees'}
+          personName={activeRole === 'admin' ? 'Owner' : activePartner?.name || activeEmployee?.name || 'General'}
+          categories={categories}
+          onClose={() => setShowAddBillModal(false)}
+          onSave={handleAddBill}
+          showToast={showToast}
+        />
+      )}
+      {showAddMoneyModal && (
+        <AddMoneyModal t={t} banks={banks} partners={partners} onClose={() => setShowAddMoneyModal(false)} onSave={handleAddMoney} />
+      )}
+      {showAddBankModal && <AddBankModal t={t} onClose={() => setShowAddBankModal(false)} onSave={handleAddBank} />}
+      {showAddPartnerModal && (
+        <AddPartnerModal t={t} onClose={() => setShowAddPartnerModal(false)} onSave={handleAddPartner} defaultNumber={partners.length + 1} />
+      )}
+      {showAddEmployeeModal && (
+        <AddEmployeeModal t={t} onClose={() => setShowAddEmployeeModal(false)} onSave={handleAddEmployee} defaultNumber={employees.length + 1} />
+      )}
+      {showAddVendorModal && (
+        <AddVendorModal t={t} categories={categories} onClose={() => setShowAddVendorModal(false)} onSave={handleAddVendor} />
+      )}
+      {inspectBill && (
+        <EasyBillViewerModal
+          t={t}
+          bill={inspectBill}
+          roleFolder={
+            inspectBill.submittedByRole === 'admin'
+              ? 'Admin'
+              : inspectBill.submittedByRole?.startsWith('partner-')
+              ? 'Partners'
+              : inspectBill.submittedByRole?.startsWith('emp-')
+              ? 'Employees'
+              : 'Vendors'
+          }
+          personName={inspectBill.submittedByName || 'General'}
+          onClose={() => setInspectBill(null)}
+          onUpdate={handleUpdateBill}
+          showToast={showToast}
+        />
+      )}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+            <h3 className="text-lg font-black">{t.confirmDelete}</h3>
+            <p className="text-sm text-slate-600">
+              {t.removeConfirm} <span className="font-black">{deleteTarget.name}</span>?
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setDeleteTarget(null)} className="py-2 rounded-xl bg-slate-100 text-xs font-extrabold">
+                {t.cancel}
+              </button>
+              <button type="button" onClick={handleConfirmDelete} className="py-2 rounded-xl bg-rose-600 text-white text-xs font-black">
+                {t.delete}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// 5. SUB-COMPONENTS & MODALS
+// ============================================================================
+function VendorSimplePortal({ t, vendors, categories, bills, onSubmit, showToast }) {
+  const [vendorName, setVendorName] = useState('');
+  const [invoiceNumber, setInvoiceNumber] = useState('');
+  const [category, setCategory] = useState(categories[0] || 'Materials');
+  const [customCategory, setCustomCategory] = useState('');
+  const [totalAmount, setTotalAmount] = useState('');
+  const [invoiceFile, setInvoiceFile] = useState(null);
+  const [invoiceFileObj, setInvoiceFileObj] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [lookupNo, setLookupNo] = useState('');
+
+  const foundBill = useMemo(() => {
+    const q = lookupNo.trim().toLowerCase();
+    if (!q) return null;
+    return bills.find((b) => b.invoiceNumber.toLowerCase() === q) || null;
+  }, [lookupNo, bills]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const finalCat = category === '__OTHER__' ? customCategory.trim() : category;
+    if (!vendorName.trim() || !totalAmount || !finalCat) return;
+    setUploading(true);
+    if (invoiceFileObj) {
+      await uploadToDualGoogleDrives(invoiceFileObj, {
+        roleFolder: 'Vendors',
+        personName: vendorName.trim(),
+        vendorName: vendorName.trim(),
+        invoiceNumber: invoiceNumber.trim() || 'BILL',
+        docType: 'bill',
+      });
+      showToast(t.syncSuccess);
+    }
+    onSubmit({
+      vendorName: vendorName.trim(),
+      invoiceNumber: invoiceNumber.trim(),
+      category: finalCat,
+      totalAmount: Number(totalAmount),
+      invoiceFile,
+    });
+    setVendorName('');
+    setInvoiceNumber('');
+    setCustomCategory('');
+    setTotalAmount('');
+    setInvoiceFile(null);
+    setInvoiceFileObj(null);
+    setUploading(false);
+  };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
+        <h2 className="text-lg font-black">{t.vendorBillPortal}</h2>
+        <select
+          onChange={(e) => {
+            const v = vendors.find((x) => x.id === e.target.value);
+            if (v) {
+              setVendorName(v.name);
+              setCategory(v.defaultCategory || categories[0]);
+            }
+          }}
+          className="w-full rounded-xl border border-indigo-200 bg-indigo-50/50 px-3 py-2 text-sm font-bold"
+        >
+          <option value="">{t.selectVendorOpt}</option>
+          {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+        </select>
+        <input type="text" required value={vendorName} onChange={(e) => setVendorName(e.target.value)} placeholder={t.shopNamePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+        <div className="grid grid-cols-2 gap-2">
+          <input type="text" required value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} placeholder={t.invoicePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+          <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-white">
+            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            <option value="__OTHER__">{t.otherCategoryOpt}</option>
+          </select>
+        </div>
+        {category === '__OTHER__' && (
+          <input type="text" required value={customCategory} onChange={(e) => setCustomCategory(e.target.value)} placeholder={t.writeCategoryPlaceholder} className="w-full rounded-xl border border-indigo-300 px-3 py-2.5 text-sm font-bold" />
+        )}
+        <input type="number" required min="1" value={totalAmount} onChange={(e) => setTotalAmount(e.target.value)} placeholder={t.totalAmountPlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+        <div className="grid grid-cols-2 gap-2">
+          <label className="cursor-pointer py-2 px-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-extrabold flex items-center justify-center gap-1">
+            <Camera className="w-4 h-4" />{t.takePhotoBtn}
+            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setInvoiceFileObj(f); setInvoiceFile(f?.name || null); }} />
+          </label>
+          <label className="cursor-pointer py-2 px-3 rounded-xl bg-slate-100 border border-slate-300 text-slate-800 text-xs font-extrabold flex items-center justify-center gap-1">
+            <Upload className="w-4 h-4" />{t.uploadFileBtn}
+            <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setInvoiceFileObj(f); setInvoiceFile(f?.name || null); }} />
+          </label>
+        </div>
+        {invoiceFile && <div className="text-xs font-bold text-emerald-700">{t.attached}: {invoiceFile}</div>}
+        <button type="submit" disabled={uploading} className="w-full py-3 rounded-2xl bg-indigo-600 text-white font-black text-sm">
+          {uploading ? t.syncingDrive : t.submitBillBtn}
+        </button>
+      </form>
+
+      <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
+        <h3 className="text-base font-black">{t.checkBillStatus}</h3>
+        <input type="text" value={lookupNo} onChange={(e) => setLookupNo(e.target.value)} placeholder={t.enterInvoicePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+        {foundBill && (
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+            <div className="flex justify-between font-black text-sm"><span>{foundBill.vendorName}</span><span>{formatINR(foundBill.totalAmount)}</span></div>
+            <div className="flex gap-2"><StatusPill status={foundBill.approvalStatus} t={t} /><StatusPill status={foundBill.settlementStatus} t={t} /></div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function EasyAddBillModal({ t, isAdmin, roleFolder, personName, categories, onClose, onSave, showToast }) {
+  const [vendorName, setVendorName] = useState('');
+  const [invoiceNumber, setInvoiceNumber] = useState('');
+  const [category, setCategory] = useState(categories[0] || 'Materials');
+  const [customCategory, setCustomCategory] = useState('');
+  const [totalAmount, setTotalAmount] = useState('');
+  const [paymentMode, setPaymentMode] = useState('UPI');
+  const [invoiceFile, setInvoiceFile] = useState(null);
+  const [invoiceFileObj, setInvoiceFileObj] = useState(null);
+  const [uploading, setUploading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const finalCat = category === '__OTHER__' ? customCategory.trim() : category;
+    if (!vendorName.trim() || !totalAmount || !finalCat) return;
+    setUploading(true);
+    if (invoiceFileObj) {
+      await uploadToDualGoogleDrives(invoiceFileObj, {
+        roleFolder,
+        personName,
+        vendorName: vendorName.trim(),
+        invoiceNumber: invoiceNumber.trim() || 'BILL',
+        docType: 'bill',
+      });
+      showToast(t.syncSuccess);
+    }
+    onSave({
+      vendorName: vendorName.trim(),
+      invoiceNumber: invoiceNumber.trim(),
+      category: finalCat,
+      totalAmount: Number(totalAmount),
+      paymentMode,
+      invoiceFile,
+    });
+    setUploading(false);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+      <form onSubmit={handleSubmit} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+        <div className="flex justify-between items-center">
+          <h3 className="text-lg font-black">{t.addNewBillBtn}</h3>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-slate-100"><X className="w-5 h-5" /></button>
+        </div>
+        <input type="text" required value={vendorName} onChange={(e) => setVendorName(e.target.value)} placeholder={t.vendorNamePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+        <div className="grid grid-cols-2 gap-2">
+          <input type="text" value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} placeholder={t.billOptionalPlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+          <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-white">
+            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            <option value="__OTHER__">{t.otherCategoryOpt}</option>
+          </select>
+        </div>
+        {category === '__OTHER__' && (
+          <input type="text" required value={customCategory} onChange={(e) => setCustomCategory(e.target.value)} placeholder={t.writeCategoryPlaceholder} className="w-full rounded-xl border border-indigo-300 px-3 py-2.5 text-sm font-bold" />
+        )}
+        <input type="number" required min="1" value={totalAmount} onChange={(e) => setTotalAmount(e.target.value)} placeholder={t.totalAmountPlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+        <div className="flex flex-wrap gap-1.5">
+          {PAYMENT_MODES.map((m) => (
+            <button key={m} type="button" onClick={() => setPaymentMode(m)} className={`px-3 py-1 rounded-xl text-xs font-extrabold border ${paymentMode === m ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700'}`}>{m}</button>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="cursor-pointer py-2 px-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-extrabold flex items-center justify-center gap-1">
+            <Camera className="w-4 h-4" />{t.takePhotoBtn}
+            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setInvoiceFileObj(f); setInvoiceFile(f?.name || null); }} />
+          </label>
+          <label className="cursor-pointer py-2 px-3 rounded-xl bg-slate-100 border border-slate-300 text-slate-800 text-xs font-extrabold flex items-center justify-center gap-1">
+            <Upload className="w-4 h-4" />{t.uploadFileBtn}
+            <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setInvoiceFileObj(f); setInvoiceFile(f?.name || null); }} />
+          </label>
+        </div>
+        {invoiceFile && <div className="text-xs font-bold text-emerald-700">{t.attached}: {invoiceFile}</div>}
+        <button type="submit" disabled={uploading} className="w-full py-3 rounded-2xl bg-indigo-600 text-white font-black text-sm">
+          {uploading ? t.syncingDrive : isAdmin ? t.saveApprovedBill : t.saveBill}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function AddMoneyModal({ t, banks, partners, onClose, onSave }) {
+  const [contributor, setContributor] = useState('Owner (Admin)');
+  const [amount, setAmount] = useState('');
+  const [bankId, setBankId] = useState(banks[0]?.id || 'CASH');
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+      <form onSubmit={(e) => { e.preventDefault(); if (amount) onSave({ contributor, amount: Number(amount), bankId }); }} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+        <div className="flex justify-between items-center"><h3 className="text-lg font-black">{t.addMoneyBtn}</h3><button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-slate-100"><X className="w-5 h-5" /></button></div>
+        <select value={contributor} onChange={(e) => setContributor(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-white">
+          <option value="Owner (Admin)">{t.ownerRole}</option>
+          {partners.map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}
+        </select>
+        <input type="number" required min="1" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={t.totalAmountPlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+        <select value={bankId} onChange={(e) => setBankId(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-white">
+          {banks.map((b) => <option key={b.id} value={b.id}>{b.name} (•••• {b.last4})</option>)}
+          <option value="CASH">Cash</option>
+        </select>
+        <button type="submit" className="w-full py-3 rounded-2xl bg-emerald-600 text-white font-black text-sm">{t.save}</button>
+      </form>
+    </div>
+  );
+}
+
+function AddBankModal({ t, onClose, onSave }) {
+  const [name, setName] = useState('');
+  const [nickname, setNickname] = useState('');
+  const [last4, setLast4] = useState('');
+  const [balance, setBalance] = useState('');
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+      <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave({ name: name.trim(), nickname: nickname.trim() || 'Account', last4: last4.slice(-4) || '0000', balance: Number(balance || 0) }); }} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+        <div className="flex justify-between items-center"><h3 className="text-lg font-black">{t.addBankBtn}</h3><button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-slate-100"><X className="w-5 h-5" /></button></div>
+        <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder={t.bankNamePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+        <input type="text" value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder={t.nicknamePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+        <div className="grid grid-cols-2 gap-2">
+          <input type="text" maxLength={4} value={last4} onChange={(e) => setLast4(e.target.value)} placeholder={t.last4Placeholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+          <input type="number" value={balance} onChange={(e) => setBalance(e.target.value)} placeholder={t.balancePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+        </div>
+        <button type="submit" className="w-full py-3 rounded-2xl bg-indigo-600 text-white font-black text-sm">{t.saveBank}</button>
+      </form>
+    </div>
+  );
+}
+
+function AddPartnerModal({ t, onClose, onSave, defaultNumber }) {
+  const [name, setName] = useState(`Partner ${defaultNumber}`);
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+      <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave({ name }); }} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+        <div className="flex justify-between items-center"><h3 className="text-lg font-black">{t.addPartnerTitle}</h3><button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-slate-100"><X className="w-5 h-5" /></button></div>
+        <input type="text" required value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+        <button type="submit" className="w-full py-3 rounded-2xl bg-indigo-600 text-white font-black text-sm">{t.savePartner}</button>
+      </form>
+    </div>
+  );
+}
+
+function AddEmployeeModal({ t, onClose, onSave, defaultNumber }) {
+  const [name, setName] = useState(`Employee ${defaultNumber}`);
+  const [role, setRole] = useState('Staff');
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+      <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave({ name, role }); }} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+        <div className="flex justify-between items-center"><h3 className="text-lg font-black">{t.addEmployeeTitle}</h3><button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-slate-100"><X className="w-5 h-5" /></button></div>
+        <input type="text" required value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+        <input type="text" value={role} onChange={(e) => setRole(e.target.value)} placeholder={t.rolePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+        <button type="submit" className="w-full py-3 rounded-2xl bg-amber-500 text-slate-950 font-black text-sm">{t.saveEmployee}</button>
+      </form>
+    </div>
+  );
+}
+
+function AddVendorModal({ t, categories, onClose, onSave }) {
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [defaultCategory, setDefaultCategory] = useState(categories?.[0] || 'Materials');
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+      <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave({ name, phone, defaultCategory }); }} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+        <div className="flex justify-between items-center"><h3 className="text-lg font-black">{t.addVendorTitle}</h3><button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-slate-100"><X className="w-5 h-5" /></button></div>
+        <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder={t.vendorNamePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+        <input type="text" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t.phonePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+        <select value={defaultCategory} onChange={(e) => setDefaultCategory(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-white">
+          {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <button type="submit" className="w-full py-3 rounded-2xl bg-emerald-600 text-white font-black text-sm">{t.saveVendor}</button>
+      </form>
+    </div>
+  );
+}
+
+function EasyBillViewerModal({ t, bill, roleFolder, personName, onClose, onUpdate, showToast }) {
+  const [utr, setUtr] = useState(bill.utr || '');
+  const [receiptFile, setReceiptFile] = useState(bill.receiptFile || null);
+  const [receiptFileObj, setReceiptFileObj] = useState(null);
+  const [uploading, setUploading] = useState(false);
+
+  const handleMarkPaid = async () => {
+    setUploading(true);
+    if (receiptFileObj) {
+      await uploadToDualGoogleDrives(receiptFileObj, {
+        roleFolder,
+        personName,
+        date: bill.date,
+        vendorName: bill.vendorName,
+        invoiceNumber: bill.invoiceNumber,
+        docType: 'receipt',
+      });
+      showToast(t.syncSuccess);
+    }
+    onUpdate(bill.id, { settlementStatus: 'paid', utr: utr.trim(), receiptFile });
+    setUploading(false);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+      <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+        <div className="flex justify-between items-start gap-2">
+          <div>
+            <h3 className="text-lg font-black">{bill.vendorName}</h3>
+            <p className="text-xs text-slate-500 font-semibold">{bill.invoiceNumber} • {formatINR(bill.totalAmount)}</p>
+          </div>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-slate-100"><X className="w-5 h-5" /></button>
+        </div>
+        <div className="flex gap-2">
+          <StatusPill status={bill.approvalStatus} t={t} />
+          <StatusPill status={bill.settlementStatus} t={t} />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => onUpdate(bill.id, { approvalStatus: 'approved' })} className="py-2 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center justify-center gap-1"><CheckCircle2 className="w-4 h-4" />{t.approve}</button>
+          <button type="button" onClick={() => onUpdate(bill.id, { approvalStatus: 'rejected' })} className="py-2 rounded-xl bg-rose-600 text-white text-xs font-black flex items-center justify-center gap-1"><XCircle className="w-4 h-4" />{t.reject}</button>
+        </div>
+        <input type="text" value={utr} onChange={(e) => setUtr(e.target.value)} placeholder={t.utrPlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" />
+        <div className="grid grid-cols-2 gap-2">
+          <label className="cursor-pointer py-2 px-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-extrabold flex items-center justify-center gap-1">
+            <Camera className="w-4 h-4" />{t.snapReceipt}
+            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setReceiptFileObj(f); setReceiptFile(f?.name || null); }} />
+          </label>
+          <label className="cursor-pointer py-2 px-3 rounded-xl bg-slate-100 border border-slate-300 text-slate-800 text-xs font-extrabold flex items-center justify-center gap-1">
+            <Upload className="w-4 h-4" />{t.uploadFileBtn}
+            <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setReceiptFileObj(f); setReceiptFile(f?.name || null); }} />
+          </label>
+        </div>
+        {receiptFile && <div className="text-xs font-bold text-emerald-700">{t.receiptLabel}: {receiptFile}</div>}
+        <button type="button" disabled={uploading} onClick={handleMarkPaid} className="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black">
+          {uploading ? t.syncingReceipt : t.markPaidBtn}
+        </button>
+        {bill.history?.length > 0 && (
+          <div className="pt-2 border-t border-slate-200 space-y-1">
+            <div className="text-[11px] font-black">{t.history}</div>
+            {bill.history.map((h, i) => (
+              <div key={i} className="text-[11px] text-slate-600">• {h}</div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
