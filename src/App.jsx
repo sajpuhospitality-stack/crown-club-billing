@@ -27,6 +27,8 @@ import {
   ShieldCheck,
   Ban,
   RotateCcw,
+  Smartphone,
+  Download,
 } from 'lucide-react';
 
 // ============================================================================
@@ -171,6 +173,13 @@ const UI_TEXT = {
     shareBtn: 'Share Link',
     noPartnersYet: 'No partners added yet. Add a partner from the Owner (Admin) tab to generate their portal link.',
     noEmployeesYet: 'No employees added yet. Add an employee from the Owner (Admin) tab to generate their portal link.',
+    lockedPortalBadge: 'Locked Portal',
+    installTipTitle: 'Save as an App Icon on Your Phone',
+    installTipSubtitle: 'Open this portal with one tap right from your home screen.',
+    installBtn: 'Install App (One Tap)',
+    installAndroid: 'Android (Chrome): Tap the ⋮ menu (top right) → "Install and create shortcut" or "Add to Home screen".',
+    installIos: 'iPhone (Safari): Tap the Share icon (bottom) → "Add to Home Screen".',
+    installGotIt: "Got it, don't show again",
   },
   hi: {
     appTitle: 'Crown Club Billing (क्राउन क्लब बिलिंग)',
@@ -284,6 +293,13 @@ const UI_TEXT = {
     shareBtn: 'लिंक शेयर करें',
     noPartnersYet: 'अभी कोई पार्टनर नहीं जोड़ा गया है। लिंक बनाने के लिए एडमिन टैब से पार्टनर जोड़ें।',
     noEmployeesYet: 'अभी कोई कर्मचारी नहीं जोड़ा गया है। लिंक बनाने के लिए एडमिन टैब से कर्मचारी जोड़ें।',
+    lockedPortalBadge: 'लॉक पोर्टल',
+    installTipTitle: 'अपने फोन पर ऐप आइकन के रूप में सेव करें',
+    installTipSubtitle: 'होम स्क्रीन से एक टैप में इस पोर्टल को खोलें।',
+    installBtn: 'ऐप इंस्टॉल करें (एक टैप)',
+    installAndroid: 'Android (Chrome): ऊपर दाईं ओर ⋮ मेनू दबाएं → "Install and create shortcut" या "Add to Home screen"।',
+    installIos: 'iPhone (Safari): नीचे Share आइकन दबाएं → "Add to Home Screen"।',
+    installGotIt: 'समझ गया, दोबारा न दिखाएं',
   },
   pa: {
     appTitle: 'Crown Club Billing (ਕਰਾਊਨ ਕਲੱਬ ਬਿਲਿੰਗ)',
@@ -397,6 +413,13 @@ const UI_TEXT = {
     shareBtn: 'ਲਿੰਕ ਸ਼ੇਅਰ ਕਰੋ',
     noPartnersYet: 'ਹਾਲੇ ਕੋਈ ਪਾਰਟਨਰ ਨਹੀਂ ਜੋੜਿਆ ਗਿਆ। ਲਿੰਕ ਬਣਾਉਣ ਲਈ ਐਡਮਿਨ ਟੈਬ ਤੋਂ ਪਾਰਟਨਰ ਜੋੜੋ।',
     noEmployeesYet: 'ਹਾਲੇ ਕੋਈ ਕਰਮਚਾਰੀ ਨਹੀਂ ਜੋੜਿਆ ਗਿਆ। ਲਿੰਕ ਬਣਾਉਣ ਲਈ ਐਡਮਿਨ ਟੈਬ ਤੋਂ ਕਰਮਚਾਰੀ ਜੋੜੋ।',
+    lockedPortalBadge: 'ਲਾਕ ਪੋਰਟਲ',
+    installTipTitle: 'ਆਪਣੇ ਫੋਨ ਤੇ ਐਪ ਆਈਕਨ ਵਜੋਂ ਸੇਵ ਕਰੋ',
+    installTipSubtitle: 'ਹੋਮ ਸਕਰੀਨ ਤੋਂ ਇੱਕ ਟੈਪ ਨਾਲ ਇਸ ਪੋਰਟਲ ਨੂੰ ਖੋਲ੍ਹੋ।',
+    installBtn: 'ਐਪ ਇੰਸਟਾਲ ਕਰੋ (ਇੱਕ ਟੈਪ)',
+    installAndroid: 'Android (Chrome): ਉੱਪਰ ਸੱਜੇ ਪਾਸੇ ⋮ ਮੀਨੂ ਦਬਾਓ → "Install and create shortcut" ਜਾਂ "Add to Home screen"।',
+    installIos: 'iPhone (Safari): ਹੇਠਾਂ Share ਆਈਕਨ ਦਬਾਓ → "Add to Home Screen"।',
+    installGotIt: 'ਸਮਝ ਗਿਆ, ਦੁਬਾਰਾ ਨਾ ਦਿਖਾਓ',
   },
 };
 
@@ -522,7 +545,30 @@ export default function App() {
   const [lang, setLang] = useState('en');
   const t = UI_TEXT[lang] || UI_TEXT.en;
 
-  const [activeRole, setActiveRole] = useState('admin');
+  // Detect if opened via a shared portal link (?role=partner|employee|vendor&id=...)
+  const lockedPortalParams = useMemo(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const role = params.get('role');
+      const id = params.get('id');
+      if (role && id && ['partner', 'employee', 'vendor'].includes(role)) {
+        return { role, id };
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  }, []);
+
+  const isLockedPortalSession = !!lockedPortalParams;
+
+  const [activeRole, setActiveRole] = useState(() => {
+    if (lockedPortalParams) {
+      if (lockedPortalParams.role === 'vendor') return 'vendor';
+      return lockedPortalParams.id;
+    }
+    return 'admin';
+  });
   const [adminTab, setAdminTab] = useState('home');
 
   const [categories, setCategories] = useState(() => {
@@ -577,6 +623,47 @@ export default function App() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [shareModal, setShareModal] = useState(null);
 
+  // One-tap PWA Install Prompt (Android / Chrome)
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
+  const [showInstallTip, setShowInstallTip] = useState(() => {
+    try {
+      const isStandalone =
+        window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      if (isStandalone) return false;
+      return localStorage.getItem('ccb_install_tip_dismissed') !== '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+  }, []);
+
+  const handleOneTapInstall = async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice;
+    if (outcome === 'accepted') {
+      dismissInstallTip();
+    }
+    setDeferredInstallPrompt(null);
+  };
+
+  const dismissInstallTip = () => {
+    setShowInstallTip(false);
+    try {
+      localStorage.setItem('ccb_install_tip_dismissed', '1');
+    } catch {
+      // ignore
+    }
+  };
+
   const [copiedId, setCopiedId] = useState(null);
   const [toast, setToast] = useState('');
   const [blockedLinkInfo, setBlockedLinkInfo] = useState(false);
@@ -603,38 +690,35 @@ export default function App() {
     setTimeout(() => setToast(''), 2500);
   };
 
-  // Detect shareable portal links, enforce deactivation & first-device lock
+  // Enforce deactivation & first-device lock on shared portal links
   useEffect(() => {
+    if (!lockedPortalParams) return;
     try {
-      const params = new URLSearchParams(window.location.search);
-      const role = params.get('role');
-      const id = params.get('id');
-      if (role && id) {
-        const lockKey = `${role}:${id}`;
-        const savedDeactivated = JSON.parse(localStorage.getItem('ccb_deactivated_links') || '{}');
-        if (savedDeactivated[lockKey]) {
-          setDeactivatedLinkInfo(true);
-          return;
-        }
-        const currentDevice = getOrCreateDeviceId();
-        const savedLocks = JSON.parse(localStorage.getItem('ccb_device_locks') || '{}');
-        if (savedLocks[lockKey] && savedLocks[lockKey] !== currentDevice) {
-          setBlockedLinkInfo(true);
-          return;
-        }
-        if (!savedLocks[lockKey]) {
-          savedLocks[lockKey] = currentDevice;
-          localStorage.setItem('ccb_device_locks', JSON.stringify(savedLocks));
-          setDeviceLocks(savedLocks);
-        }
-        if (role === 'partner') setActiveRole(id);
-        if (role === 'employee') setActiveRole(id);
-        if (role === 'vendor') setActiveRole('vendor');
+      const { role, id } = lockedPortalParams;
+      const lockKey = `${role}:${id}`;
+      const savedDeactivated = JSON.parse(localStorage.getItem('ccb_deactivated_links') || '{}');
+      if (savedDeactivated[lockKey]) {
+        setDeactivatedLinkInfo(true);
+        return;
       }
+      const currentDevice = getOrCreateDeviceId();
+      const savedLocks = JSON.parse(localStorage.getItem('ccb_device_locks') || '{}');
+      if (savedLocks[lockKey] && savedLocks[lockKey] !== currentDevice) {
+        setBlockedLinkInfo(true);
+        return;
+      }
+      if (!savedLocks[lockKey]) {
+        savedLocks[lockKey] = currentDevice;
+        localStorage.setItem('ccb_device_locks', JSON.stringify(savedLocks));
+        setDeviceLocks(savedLocks);
+      }
+      if (role === 'partner') setActiveRole(id);
+      if (role === 'employee') setActiveRole(id);
+      if (role === 'vendor') setActiveRole('vendor');
     } catch {
       // ignore URL parsing errors
     }
-  }, []);
+  }, [lockedPortalParams]);
 
   const totalMoneyIn = useMemo(() => investments.reduce((s, i) => s + Number(i.amount || 0), 0), [investments]);
   const totalApprovedSpend = useMemo(
@@ -669,8 +753,26 @@ export default function App() {
     });
   }, [bills, searchQuery, statusFilter, categoryFilter]);
 
-  const activePartner = partners.find((p) => p.id === activeRole);
-  const activeEmployee = employees.find((e) => e.id === activeRole);
+  const activePartner =
+    partners.find((p) => p.id === activeRole) ||
+    (lockedPortalParams?.role === 'partner'
+      ? {
+          id: lockedPortalParams.id,
+          name: t.partnerPortal,
+          canViewInvestments: false,
+          canViewExpenses: false,
+        }
+      : null);
+
+  const activeEmployee =
+    employees.find((e) => e.id === activeRole) ||
+    (lockedPortalParams?.role === 'employee'
+      ? {
+          id: lockedPortalParams.id,
+          name: t.employeePortal,
+          role: 'Staff',
+        }
+      : null);
 
   // CRUD Handlers
   const ensureCategorySaved = (cat) => {
@@ -699,10 +801,10 @@ export default function App() {
       paymentMode: billData.paymentMode || 'UPI',
       submittedByRole: activeRole,
       submittedByName:
-        activeRole === 'admin'
+        activeRole === 'admin' && !isLockedPortalSession
           ? t.ownerRole
           : activePartner?.name || activeEmployee?.name || billData.vendorName,
-      approvalStatus: activeRole === 'admin' ? 'approved' : 'pending',
+      approvalStatus: activeRole === 'admin' && !isLockedPortalSession ? 'approved' : 'pending',
       settlementStatus: 'unpaid',
       invoiceFile: billData.invoiceFile || null,
       receiptFile: null,
@@ -891,60 +993,120 @@ export default function App() {
               ))}
             </div>
 
-            {/* Physical Role Switcher Buttons */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setActiveRole('admin')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
-                  activeRole === 'admin'
-                    ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
-                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                }`}
-              >
-                {t.ownerRole}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveRole(partners[0]?.id || 'partner_portal')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
-                  activeRole === 'partner_portal' || activePartner
-                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                    : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100'
-                }`}
-              >
-                {t.partnerPortal}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveRole(employees[0]?.id || 'employee_portal')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
-                  activeRole === 'employee_portal' || activeEmployee
-                    ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-sm'
-                    : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
-                }`}
-              >
-                {t.employeePortal}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveRole('vendor')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
-                  activeRole === 'vendor'
-                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                }`}
-              >
-                {t.vendorPortal}
-              </button>
-            </div>
+            {/* Locked Badge for Shared Links vs Role Switcher Buttons for Admin */}
+            {isLockedPortalSession ? (
+              <div className="px-3 py-1.5 rounded-xl text-xs font-extrabold border bg-slate-900 text-white border-slate-900 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-emerald-400" />
+                {lockedPortalParams?.role === 'partner'
+                  ? t.partnerPortal
+                  : lockedPortalParams?.role === 'employee'
+                  ? t.employeePortal
+                  : t.vendorPortal}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveRole('admin')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                    activeRole === 'admin'
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  {t.ownerRole}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveRole(partners[0]?.id || 'partner_portal')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                    activeRole === 'partner_portal' || activePartner
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                      : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100'
+                  }`}
+                >
+                  {t.partnerPortal}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveRole(employees[0]?.id || 'employee_portal')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                    activeRole === 'employee_portal' || activeEmployee
+                      ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-sm'
+                      : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                  }`}
+                >
+                  {t.employeePortal}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveRole('vendor')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                    activeRole === 'vendor'
+                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  {t.vendorPortal}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </header>
 
       <main className="max-w-7xl mx-auto px-4 py-5 space-y-5">
+        {/* First-Visit Add to Home Screen Suggestion Box (with One-Tap Install Button) */}
+        {showInstallTip && (
+          <div className="bg-indigo-50 border border-indigo-200 rounded-3xl p-4 shadow-sm flex items-start gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+              <Smartphone className="w-5 h-5" />
+            </div>
+            <div className="flex-1 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-black text-indigo-950">{t.installTipTitle}</h3>
+                  <p className="text-[11px] font-semibold text-indigo-800/80">{t.installTipSubtitle}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={dismissInstallTip}
+                  className="p-1 rounded-lg text-indigo-700 hover:bg-indigo-100"
+                  aria-label="Close"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {deferredInstallPrompt ? (
+                <button
+                  type="button"
+                  onClick={handleOneTapInstall}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center gap-1.5 shadow-sm"
+                >
+                  <Download className="w-4 h-4" />
+                  {t.installBtn}
+                </button>
+              ) : (
+                <div className="text-[11px] font-bold text-slate-700 space-y-1">
+                  <div>• {t.installAndroid}</div>
+                  <div>• {t.installIos}</div>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={dismissInstallTip}
+                className="px-3 py-1.5 rounded-xl bg-indigo-600/10 text-indigo-900 border border-indigo-200 text-[11px] font-black"
+              >
+                {t.installGotIt}
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* ==================== ADMIN VIEW ==================== */}
-        {activeRole === 'admin' && (
+        {!isLockedPortalSession && activeRole === 'admin' && (
           <div className="space-y-5">
             {/* Admin Tabs */}
             <div className="flex flex-wrap gap-2">
@@ -1434,7 +1596,7 @@ export default function App() {
         )}
 
         {/* ==================== PARTNER PORTAL (EMPTY STATE) ==================== */}
-        {activeRole === 'partner_portal' && (
+        {!isLockedPortalSession && activeRole === 'partner_portal' && (
           <div className="bg-white rounded-3xl border border-slate-200 p-6 text-center space-y-3">
             <h2 className="text-lg font-black text-indigo-700">{t.partnerPortal}</h2>
             <p className="text-xs text-slate-600 max-w-md mx-auto">{t.noPartnersYet}</p>
@@ -1482,7 +1644,7 @@ export default function App() {
         )}
 
         {/* ==================== EMPLOYEE PORTAL (EMPTY STATE) ==================== */}
-        {activeRole === 'employee_portal' && (
+        {!isLockedPortalSession && activeRole === 'employee_portal' && (
           <div className="bg-white rounded-3xl border border-slate-200 p-6 text-center space-y-3">
             <h2 className="text-lg font-black text-amber-700">{t.employeePortal}</h2>
             <p className="text-xs text-slate-600 max-w-md mx-auto">{t.noEmployeesYet}</p>
@@ -1602,9 +1764,9 @@ export default function App() {
       {showAddBillModal && (
         <EasyAddBillModal
           t={t}
-          isAdmin={activeRole === 'admin'}
-          roleFolder={activeRole === 'admin' ? 'Admin' : activePartner ? 'Partners' : 'Employees'}
-          personName={activeRole === 'admin' ? 'Owner' : activePartner?.name || activeEmployee?.name || 'General'}
+          isAdmin={activeRole === 'admin' && !isLockedPortalSession}
+          roleFolder={activeRole === 'admin' && !isLockedPortalSession ? 'Admin' : activePartner ? 'Partners' : 'Employees'}
+          personName={activeRole === 'admin' && !isLockedPortalSession ? 'Owner' : activePartner?.name || activeEmployee?.name || 'General'}
           categories={categories}
           onClose={() => setShowAddBillModal(false)}
           onSave={handleAddBill}
