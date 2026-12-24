@@ -631,8 +631,8 @@ async function syncLinkStateToCloud(deactivatedLinks, deletedLinks, deviceLocks)
       }),
     });
     return await res.json();
-  } catch (err) {
-    return { ok: false, error: String(err) };
+  } catch {
+    return { ok: false };
   }
 }
 
@@ -644,7 +644,7 @@ async function checkRemoteLinkStatus(lockKey, deviceId) {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
-        action: 'claimDeviceLock',
+        action: 'checkLinkStatus',
         lockKey,
         deviceId,
       }),
@@ -655,7 +655,7 @@ async function checkRemoteLinkStatus(lockKey, deviceId) {
   }
 }
 
-async function saveAppDataToCloud(payload) {
+async function saveAppDataToCloud(payload, ownerPin) {
   const url = DRIVE_VAULTS.primaryWebAppUrl;
   if (!url) return { ok: false };
   try {
@@ -664,6 +664,7 @@ async function saveAppDataToCloud(payload) {
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'saveAppData',
+        ownerPin: String(ownerPin || '').trim(),
         payload,
       }),
     });
@@ -673,7 +674,7 @@ async function saveAppDataToCloud(payload) {
   }
 }
 
-async function loadAppDataFromCloud() {
+async function loadAppDataFromCloud(ownerPin, token) {
   const url = DRIVE_VAULTS.primaryWebAppUrl;
   if (!url) return null;
   try {
@@ -682,6 +683,8 @@ async function loadAppDataFromCloud() {
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'getAppData',
+        ownerPin: String(ownerPin || '').trim(),
+        token: String(token || '').trim(),
       }),
     });
     return await res.json();
@@ -951,82 +954,6 @@ export default function App() {
 
   const cloudLoadedRef = useRef(false);
 
-  // Load saved app data from Google Cloud on startup
-  useEffect(() => {
-    let cancelled = false;
-    loadAppDataFromCloud().then((res) => {
-      if (cancelled) return;
-      if (res && res.ok && res.data) {
-        const d = res.data;
-        if (Array.isArray(d.categories) && d.categories.length > 0) setCategories(d.categories);
-        if (Array.isArray(d.banks)) setBanks(d.banks);
-        if (Array.isArray(d.partners)) setPartners(d.partners);
-        if (Array.isArray(d.employees)) setEmployees(d.employees);
-        if (Array.isArray(d.vendors)) setVendors(d.vendors);
-        if (Array.isArray(d.investments)) setInvestments(d.investments);
-        if (Array.isArray(d.bills)) setBills(d.bills);
-      }
-      cloudLoadedRef.current = true;
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // Persist locally & push to Google Cloud whenever core data changes
-  useEffect(() => {
-    try {
-      localStorage.setItem('ccb_categories', JSON.stringify(categories));
-      localStorage.setItem('ccb_banks', JSON.stringify(banks));
-      localStorage.setItem('ccb_partners', JSON.stringify(partners));
-      localStorage.setItem('ccb_employees', JSON.stringify(employees));
-      localStorage.setItem('ccb_vendors', JSON.stringify(vendors));
-      localStorage.setItem('ccb_investments', JSON.stringify(investments));
-      localStorage.setItem('ccb_bills', JSON.stringify(bills));
-    } catch {
-      // ignore storage errors
-    }
-    if (!cloudLoadedRef.current) return;
-    const timer = setTimeout(() => {
-      saveAppDataToCloud({
-        categories,
-        banks,
-        partners,
-        employees,
-        vendors,
-        investments,
-        bills,
-      });
-    }, 600);
-    return () => clearTimeout(timer);
-  }, [categories, banks, partners, employees, vendors, investments, bills]);
-
-  // PWA one-tap install listener
-  useEffect(() => {
-    const handler = (e) => {
-      e.preventDefault();
-      setDeferredInstallPrompt(e);
-    };
-    window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
-  }, []);
-
-  const handleOneTapInstall = async () => {
-    if (!deferredInstallPrompt) return;
-    deferredInstallPrompt.prompt();
-    await deferredInstallPrompt.userChoice;
-    setDeferredInstallPrompt(null);
-    setShowInstallModal(false);
-  };
-
-  const dismissInstallTip = () => {
-    try {
-      localStorage.setItem('ccb_install_dismissed', '1');
-    } catch {
-      // ignore
-    }
-  };
-
   // Detect if opened via a secret token link (?token=tok_...) or legacy link (?role=...&id=...)
   const urlTokenParam = useMemo(() => {
     try {
@@ -1040,26 +967,6 @@ export default function App() {
   const [resolvedTokenParams, setResolvedTokenParams] = useState(null);
   const [tokenChecking, setTokenChecking] = useState(() => Boolean(urlTokenParam));
   const [invalidTokenError, setInvalidTokenError] = useState(false);
-
-  useEffect(() => {
-    if (!urlTokenParam) return;
-    let cancelled = false;
-    setTokenChecking(true);
-    verifyPortalTokenRemote(urlTokenParam).then((res) => {
-      if (cancelled) return;
-      setTokenChecking(false);
-      if (res && res.ok && res.role && res.entityId) {
-        setResolvedTokenParams({ role: res.role, id: res.entityId });
-        if (res.role === 'vendor') setActiveRole('vendor');
-        else setActiveRole(res.entityId);
-      } else {
-        setInvalidTokenError(true);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [urlTokenParam]);
 
   // Detect if opened via a shared portal link (?role=partner|employee|vendor&id=...)
   const lockedPortalParams = useMemo(() => {
@@ -1094,6 +1001,105 @@ export default function App() {
       return '';
     }
   });
+
+  // Load saved app data from Google Cloud on startup
+  useEffect(() => {
+    let cancelled = false;
+    loadAppDataFromCloud(sessionOwnerPin, urlTokenParam).then((res) => {
+      if (cancelled) return;
+      if (res && res.ok && res.data) {
+        const d = res.data;
+        if (Array.isArray(d.categories) && d.categories.length > 0) setCategories(d.categories);
+        if (Array.isArray(d.banks)) setBanks(d.banks);
+        if (Array.isArray(d.partners)) setPartners(d.partners);
+        if (Array.isArray(d.employees)) setEmployees(d.employees);
+        if (Array.isArray(d.vendors)) setVendors(d.vendors);
+        if (Array.isArray(d.investments)) setInvestments(d.investments);
+        if (Array.isArray(d.bills)) setBills(d.bills);
+      }
+      cloudLoadedRef.current = true;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionOwnerPin, urlTokenParam]);
+
+  // Persist locally & push to Google Cloud whenever core data changes
+  useEffect(() => {
+    try {
+      localStorage.setItem('ccb_categories', JSON.stringify(categories));
+      localStorage.setItem('ccb_banks', JSON.stringify(banks));
+      localStorage.setItem('ccb_partners', JSON.stringify(partners));
+      localStorage.setItem('ccb_employees', JSON.stringify(employees));
+      localStorage.setItem('ccb_vendors', JSON.stringify(vendors));
+      localStorage.setItem('ccb_investments', JSON.stringify(investments));
+      localStorage.setItem('ccb_bills', JSON.stringify(bills));
+    } catch {
+      // ignore storage errors
+    }
+    if (!cloudLoadedRef.current || !ownerUnlocked || !sessionOwnerPin) return;
+    const timer = setTimeout(() => {
+      saveAppDataToCloud(
+        {
+          categories,
+          banks,
+          partners,
+          employees,
+          vendors,
+          investments,
+          bills,
+        },
+        sessionOwnerPin
+      );
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [categories, banks, partners, employees, vendors, investments, bills, ownerUnlocked, sessionOwnerPin]);
+
+  useEffect(() => {
+    const handler = (e) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  const handleOneTapInstall = async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    setDeferredInstallPrompt(null);
+    setShowInstallModal(false);
+  };
+
+  const dismissInstallTip = () => {
+    try {
+      localStorage.setItem('ccb_install_dismissed', '1');
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    if (!urlTokenParam) return;
+    let cancelled = false;
+    setTokenChecking(true);
+    verifyPortalTokenRemote(urlTokenParam).then((res) => {
+      if (cancelled) return;
+      setTokenChecking(false);
+      if (res && res.ok && res.role && res.entityId) {
+        setResolvedTokenParams({ role: res.role, id: res.entityId });
+        if (res.role === 'vendor') setActiveRole('vendor');
+        else setActiveRole(res.entityId);
+      } else {
+        setInvalidTokenError(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [urlTokenParam]);
+
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
   const [pinLoading, setPinLoading] = useState(false);
