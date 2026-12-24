@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Camera,
   Upload,
@@ -612,7 +612,7 @@ async function uploadToDualGoogleDrives(file, meta) {
 }
 
 // ============================================================================
-// REAL-TIME LINK CONTROL HELPERS (SYNC WITH PRIMARY GOOGLE APPS SCRIPT)
+// REAL-TIME LINK CONTROL & FULL CLOUD DATA SYNC (PRIMARY GOOGLE APPS SCRIPT)
 // ============================================================================
 async function syncLinkStateToCloud(deactivatedLinks, deletedLinks, deviceLocks) {
   const url = DRIVE_VAULTS.primaryWebAppUrl;
@@ -645,6 +645,41 @@ async function checkRemoteLinkStatus(lockKey, deviceId) {
         action: 'claimDeviceLock',
         lockKey,
         deviceId,
+      }),
+    });
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+async function saveAppDataToCloud(payload) {
+  const url = DRIVE_VAULTS.primaryWebAppUrl;
+  if (!url) return { ok: false };
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'saveAppData',
+        payload,
+      }),
+    });
+    return await res.json();
+  } catch {
+    return { ok: false };
+  }
+}
+
+async function loadAppDataFromCloud() {
+  const url = DRIVE_VAULTS.primaryWebAppUrl;
+  if (!url) return null;
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'getAppData',
       }),
     });
     return await res.json();
@@ -736,6 +771,51 @@ export default function App() {
     } catch {
       // ignore storage quota errors
     }
+  }, [categories, banks, partners, employees, vendors, investments, bills]);
+
+  // Cloud Sync: Load latest shared data on startup & auto-save changes to Google Cloud
+  const hasLoadedCloudRef = useRef(false);
+  const skipNextCloudSaveRef = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadAppDataFromCloud().then((res) => {
+      if (cancelled) return;
+      hasLoadedCloudRef.current = true;
+      if (res && res.ok && res.data) {
+        skipNextCloudSaveRef.current = true;
+        if (Array.isArray(res.data.categories)) setCategories(res.data.categories);
+        if (Array.isArray(res.data.banks)) setBanks(res.data.banks);
+        if (Array.isArray(res.data.partners)) setPartners(res.data.partners);
+        if (Array.isArray(res.data.employees)) setEmployees(res.data.employees);
+        if (Array.isArray(res.data.vendors)) setVendors(res.data.vendors);
+        if (Array.isArray(res.data.investments)) setInvestments(res.data.investments);
+        if (Array.isArray(res.data.bills)) setBills(res.data.bills);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hasLoadedCloudRef.current) return;
+    if (skipNextCloudSaveRef.current) {
+      skipNextCloudSaveRef.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      saveAppDataToCloud({
+        categories,
+        banks,
+        partners,
+        employees,
+        vendors,
+        investments,
+        bills,
+      });
+    }, 600);
+    return () => clearTimeout(timer);
   }, [categories, banks, partners, employees, vendors, investments, bills]);
 
   const [searchQuery, setSearchQuery] = useState('');
