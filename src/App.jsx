@@ -1040,6 +1040,7 @@ export default function App() {
   };
 
   const handleUpdateBill = (id, patch) => {
+    if (patch.category) ensureCategorySaved(patch.category);
     setBills((prev) =>
       prev.map((b) => {
         if (b.id !== id) return b;
@@ -1050,7 +1051,11 @@ export default function App() {
         if (patch.settlementStatus === 'paid' && b.settlementStatus !== 'paid') {
           nextHistory.push(`Marked Paid${patch.utr ? ` (UTR: ${patch.utr})` : ''}`);
         }
-        const updated = { ...b, ...patch, history: nextHistory };
+        if (patch.editedNote) {
+          nextHistory.push(patch.editedNote);
+        }
+        const { editedNote, ...cleanPatch } = patch;
+        const updated = { ...b, ...cleanPatch, history: nextHistory };
         if (inspectBill?.id === id) setInspectBill(updated);
         return updated;
       })
@@ -1103,7 +1108,37 @@ export default function App() {
 
   const handleSaveEdit = (updated) => {
     if (!editTarget) return;
-    if (editTarget.type === 'partner') {
+    if (editTarget.type === 'bank') {
+      setBanks((prev) =>
+        prev.map((b) =>
+          b.id === editTarget.data.id
+            ? {
+                ...b,
+                name: updated.name.trim(),
+                nickname: updated.nickname.trim() || 'Account',
+                last4: (updated.last4 || '').slice(-4) || '0000',
+                balance: Number(updated.balance || 0),
+              }
+            : b
+        )
+      );
+      showToast(`Updated Bank: ${updated.name.trim()}`);
+    } else if (editTarget.type === 'category') {
+      const oldCat = editTarget.data.name;
+      const newCat = updated.name.trim();
+      if (newCat && oldCat !== newCat) {
+        setCategories((prev) => {
+          const mapped = prev.map((c) => (c === oldCat ? newCat : c));
+          return Array.from(new Set(mapped));
+        });
+        setBills((prev) => prev.map((b) => (b.category === oldCat ? { ...b, category: newCat } : b)));
+        setVendors((prev) =>
+          prev.map((v) => (v.defaultCategory === oldCat ? { ...v, defaultCategory: newCat } : v))
+        );
+        if (categoryFilter === oldCat) setCategoryFilter(newCat);
+        showToast(`Updated Category: ${newCat}`);
+      }
+    } else if (editTarget.type === 'partner') {
       const oldName = editTarget.data.name;
       const newName = updated.name.trim();
       setPartners((prev) => prev.map((p) => (p.id === editTarget.data.id ? { ...p, name: newName } : p)));
@@ -1155,6 +1190,10 @@ export default function App() {
   const handleConfirmDelete = () => {
     if (!deleteTarget) return;
     if (deleteTarget.type === 'bank') setBanks((prev) => prev.filter((x) => x.id !== deleteTarget.id));
+    if (deleteTarget.type === 'category') {
+      setCategories((prev) => prev.filter((x) => x !== deleteTarget.id));
+      if (categoryFilter === deleteTarget.id) setCategoryFilter('ALL');
+    }
     if (deleteTarget.type === 'partner') {
       const lockKey = `partner:${deleteTarget.id}`;
       const nextDeleted = { ...deletedLinks, [lockKey]: true };
@@ -1506,9 +1545,25 @@ export default function App() {
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {categories.map((c) => (
-                      <span key={c} className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">
-                        {c}
-                      </span>
+                      <div key={c} className="pl-2.5 pr-1 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold flex items-center gap-1">
+                        <span>{c}</span>
+                        <button
+                          type="button"
+                          onClick={() => setEditTarget({ type: 'category', data: { name: c } })}
+                          className="p-0.5 rounded-full hover:bg-indigo-100 text-indigo-700"
+                          title={`Edit ${c}`}
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget({ type: 'category', id: c, name: c })}
+                          className="p-0.5 rounded-full hover:bg-rose-100 text-rose-600"
+                          title={`Delete ${c}`}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -1654,13 +1709,23 @@ export default function App() {
                             {b.nickname} •••• {b.last4}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget({ type: 'bank', id: b.id, name: b.name })}
-                          className="p-1.5 rounded-lg bg-rose-50 text-rose-700"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setEditTarget({ type: 'bank', data: b })}
+                            className="p-1.5 rounded-lg bg-indigo-50 text-indigo-700"
+                            title="Edit Bank"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget({ type: 'bank', id: b.id, name: b.name })}
+                            className="p-1.5 rounded-lg bg-rose-50 text-rose-700"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
                       <div className="text-xl font-black text-emerald-700">{formatINR(b.balance)}</div>
                     </div>
@@ -2020,13 +2085,23 @@ export default function App() {
                               )}
                               <div className="text-xs text-slate-500">{v.phone || t.none} • {v.defaultCategory}</div>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget({ type: 'vendor', id: v.id, name: v.name })}
-                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setEditTarget({ type: 'vendor', data: v })}
+                                className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700"
+                                title="Edit Vendor"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget({ type: 'vendor', id: v.id, name: v.name })}
+                                className="p-1.5 rounded-lg bg-rose-50 text-rose-700"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           </div>
                           <button
                             type="button"
@@ -2414,6 +2489,7 @@ export default function App() {
         <EasyBillViewerModal
           t={t}
           bill={inspectBill}
+          categories={categories}
           roleFolder={
             inspectBill.submittedByRole === 'admin'
               ? 'Admin'
@@ -2869,11 +2945,16 @@ function AddVendorModal({ t, categories, onClose, onSave }) {
 }
 
 function EditEntityModal({ t, target, categories, onClose, onSave }) {
+  const isBank = target.type === 'bank';
+  const isCategory = target.type === 'category';
   const isPartner = target.type === 'partner';
   const isEmployee = target.type === 'employee';
   const isVendor = target.type === 'vendor';
 
   const [name, setName] = useState(target.data.name || '');
+  const [nickname, setNickname] = useState(target.data.nickname || '');
+  const [last4, setLast4] = useState(target.data.last4 || '');
+  const [balance, setBalance] = useState(target.data.balance ?? '');
   const [role, setRole] = useState(target.data.role || 'Staff');
   const [phone, setPhone] = useState(target.data.phone || '');
   const [defaultCategory, setDefaultCategory] = useState(
@@ -2884,7 +2965,11 @@ function EditEntityModal({ t, target, categories, onClose, onSave }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!name.trim()) return;
-    if (isVendor) {
+    if (isBank) {
+      onSave({ name, nickname, last4, balance });
+    } else if (isCategory) {
+      onSave({ name });
+    } else if (isVendor) {
       const finalCat = defaultCategory === '__OTHER__' ? customCategory.trim() : defaultCategory;
       if (!finalCat) return;
       onSave({ name, phone, defaultCategory: finalCat });
@@ -2900,7 +2985,15 @@ function EditEntityModal({ t, target, categories, onClose, onSave }) {
       <form onSubmit={handleSubmit} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
         <div className="flex justify-between items-center">
           <h3 className="text-lg font-black">
-            {isPartner ? 'Edit Partner' : isEmployee ? 'Edit Employee' : 'Edit Vendor'}
+            {isBank
+              ? 'Edit Bank Account'
+              : isCategory
+              ? 'Edit Category'
+              : isPartner
+              ? 'Edit Partner'
+              : isEmployee
+              ? 'Edit Employee'
+              : 'Edit Vendor'}
           </h3>
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-slate-100">
             <X className="w-5 h-5" />
@@ -2911,9 +3004,37 @@ function EditEntityModal({ t, target, categories, onClose, onSave }) {
           required
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Name"
+          placeholder={isBank ? t.bankNamePlaceholder : isCategory ? 'Category Name' : 'Name'}
           className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold"
         />
+        {isBank && (
+          <>
+            <input
+              type="text"
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+              placeholder={t.nicknamePlaceholder}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                maxLength={4}
+                value={last4}
+                onChange={(e) => setLast4(e.target.value)}
+                placeholder={t.last4Placeholder}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+              />
+              <input
+                type="number"
+                value={balance}
+                onChange={(e) => setBalance(e.target.value)}
+                placeholder={t.balancePlaceholder}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold"
+              />
+            </div>
+          </>
+        )}
         {isEmployee && (
           <input
             type="text"
@@ -2974,11 +3095,32 @@ function EditEntityModal({ t, target, categories, onClose, onSave }) {
   );
 }
 
-function EasyBillViewerModal({ t, bill, roleFolder, personName, onClose, onUpdate, showToast }) {
+function EasyBillViewerModal({ t, bill, categories, roleFolder, personName, onClose, onUpdate, showToast }) {
   const [utr, setUtr] = useState(bill.utr || '');
   const [receiptFile, setReceiptFile] = useState(bill.receiptFile || null);
   const [receiptFileObj, setReceiptFileObj] = useState(null);
   const [uploading, setUploading] = useState(false);
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [editVendor, setEditVendor] = useState(bill.vendorName || '');
+  const [editInvoice, setEditInvoice] = useState(bill.invoiceNumber || '');
+  const [editCategory, setEditCategory] = useState(bill.category || categories[0] || 'Materials');
+  const [editAmount, setEditAmount] = useState(String(bill.totalAmount || ''));
+  const [editMode, setEditMode] = useState(bill.paymentMode || 'UPI');
+
+  const handleSaveBillEdit = () => {
+    if (!editVendor.trim() || !editAmount) return;
+    onUpdate(bill.id, {
+      vendorName: editVendor.trim(),
+      invoiceNumber: editInvoice.trim() || bill.invoiceNumber,
+      category: editCategory,
+      totalAmount: Number(editAmount),
+      paymentMode: editMode,
+      editedNote: `Edited bill details (${editVendor.trim()}, ${formatINR(editAmount)})`,
+    });
+    setIsEditing(false);
+    showToast('Bill updated ✓');
+  };
 
   const handleMarkPaid = async () => {
     setUploading(true);
@@ -2998,38 +3140,113 @@ function EasyBillViewerModal({ t, bill, roleFolder, personName, onClose, onUpdat
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+    <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl my-auto">
         <div className="flex justify-between items-start gap-2">
           <div>
             <h3 className="text-lg font-black">{bill.vendorName}</h3>
             <p className="text-xs text-slate-500 font-semibold">{bill.invoiceNumber} • {formatINR(bill.totalAmount)}</p>
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-slate-100"><X className="w-5 h-5" /></button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setIsEditing((v) => !v)}
+              className="p-1.5 rounded-lg bg-indigo-50 text-indigo-700"
+              title="Edit Bill"
+            >
+              <Pencil className="w-4 h-4" />
+            </button>
+            <button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-slate-100"><X className="w-5 h-5" /></button>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <StatusPill status={bill.approvalStatus} t={t} />
-          <StatusPill status={bill.settlementStatus} t={t} />
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => onUpdate(bill.id, { approvalStatus: 'approved' })} className="py-2 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center justify-center gap-1"><CheckCircle2 className="w-4 h-4" />{t.approve}</button>
-          <button type="button" onClick={() => onUpdate(bill.id, { approvalStatus: 'rejected' })} className="py-2 rounded-xl bg-rose-600 text-white text-xs font-black flex items-center justify-center gap-1"><XCircle className="w-4 h-4" />{t.reject}</button>
-        </div>
-        <input type="text" value={utr} onChange={(e) => setUtr(e.target.value)} placeholder={t.utrPlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" />
-        <div className="grid grid-cols-2 gap-2">
-          <label className="cursor-pointer py-2 px-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-extrabold flex items-center justify-center gap-1">
-            <Camera className="w-4 h-4" />{t.snapReceipt}
-            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setReceiptFileObj(f); setReceiptFile(f?.name || null); }} />
-          </label>
-          <label className="cursor-pointer py-2 px-3 rounded-xl bg-slate-100 border border-slate-300 text-slate-800 text-xs font-extrabold flex items-center justify-center gap-1">
-            <Upload className="w-4 h-4" />{t.uploadFileBtn}
-            <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setReceiptFileObj(f); setReceiptFile(f?.name || null); }} />
-          </label>
-        </div>
-        {receiptFile && <div className="text-xs font-bold text-emerald-700">{t.receiptLabel}: {receiptFile}</div>}
-        <button type="button" disabled={uploading} onClick={handleMarkPaid} className="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black">
-          {uploading ? t.syncingReceipt : t.markPaidBtn}
-        </button>
+
+        {isEditing ? (
+          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div className="text-xs font-black text-slate-800">Edit Bill Details</div>
+            <input
+              type="text"
+              value={editVendor}
+              onChange={(e) => setEditVendor(e.target.value)}
+              placeholder={t.vendorNamePlaceholder}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold bg-white"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={editInvoice}
+                onChange={(e) => setEditInvoice(e.target.value)}
+                placeholder={t.invoicePlaceholder}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold bg-white"
+              />
+              <select
+                value={editCategory}
+                onChange={(e) => setEditCategory(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold bg-white"
+              >
+                {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                value={editAmount}
+                onChange={(e) => setEditAmount(e.target.value)}
+                placeholder={t.totalAmountPlaceholder}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold bg-white"
+              />
+              <select
+                value={editMode}
+                onChange={(e) => setEditMode(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold bg-white"
+              >
+                {PAYMENT_MODES.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setIsEditing(false)}
+                className="py-2 rounded-xl bg-slate-200 text-slate-800 text-xs font-extrabold"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveBillEdit}
+                className="py-2 rounded-xl bg-indigo-600 text-white text-xs font-black"
+              >
+                {t.save}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex gap-2">
+              <StatusPill status={bill.approvalStatus} t={t} />
+              <StatusPill status={bill.settlementStatus} t={t} />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => onUpdate(bill.id, { approvalStatus: 'approved' })} className="py-2 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center justify-center gap-1"><CheckCircle2 className="w-4 h-4" />{t.approve}</button>
+              <button type="button" onClick={() => onUpdate(bill.id, { approvalStatus: 'rejected' })} className="py-2 rounded-xl bg-rose-600 text-white text-xs font-black flex items-center justify-center gap-1"><XCircle className="w-4 h-4" />{t.reject}</button>
+            </div>
+            <input type="text" value={utr} onChange={(e) => setUtr(e.target.value)} placeholder={t.utrPlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" />
+            <div className="grid grid-cols-2 gap-2">
+              <label className="cursor-pointer py-2 px-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-extrabold flex items-center justify-center gap-1">
+                <Camera className="w-4 h-4" />{t.snapReceipt}
+                <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setReceiptFileObj(f); setReceiptFile(f?.name || null); }} />
+              </label>
+              <label className="cursor-pointer py-2 px-3 rounded-xl bg-slate-100 border border-slate-300 text-slate-800 text-xs font-extrabold flex items-center justify-center gap-1">
+                <Upload className="w-4 h-4" />{t.uploadFileBtn}
+                <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setReceiptFileObj(f); setReceiptFile(f?.name || null); }} />
+              </label>
+            </div>
+            {receiptFile && <div className="text-xs font-bold text-emerald-700">{t.receiptLabel}: {receiptFile}</div>}
+            <button type="button" disabled={uploading} onClick={handleMarkPaid} className="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black">
+              {uploading ? t.syncingReceipt : t.markPaidBtn}
+            </button>
+          </>
+        )}
+
         {bill.history?.length > 0 && (
           <div className="pt-2 border-t border-slate-200 space-y-1">
             <div className="text-[11px] font-black">{t.history}</div>
