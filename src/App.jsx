@@ -1885,6 +1885,42 @@ export default function App() {
             )}
           </div>
         </div>
+
+        {/* Owner-Only Portal Preview Switcher (Hidden on shared links) */}
+        {!isLockedPortalSession && ownerUnlocked && (
+          <div className="max-w-7xl mx-auto px-4 pb-3 flex flex-wrap items-center gap-1.5">
+            {[
+              { id: 'admin', label: t.ownerRole },
+              {
+                id: partners[0]?.id || 'partner_portal',
+                label: t.partnerPortal,
+                isActive: activeRole === 'partner_portal' || Boolean(activePartner),
+              },
+              {
+                id: employees[0]?.id || 'employee_portal',
+                label: t.employeePortal,
+                isActive: activeRole === 'employee_portal' || Boolean(activeEmployee),
+              },
+              { id: 'vendor', label: t.vendorPortal },
+            ].map((item) => {
+              const active = item.isActive ?? activeRole === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveRole(item.id)}
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition ${
+                    active
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                      : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </header>
 
       <main className="max-w-7xl mx-auto px-4 py-5 space-y-5">
