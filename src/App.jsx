@@ -791,6 +791,26 @@ export default function App() {
         if (Array.isArray(res.data.vendors)) setVendors(res.data.vendors);
         if (Array.isArray(res.data.investments)) setInvestments(res.data.investments);
         if (Array.isArray(res.data.bills)) setBills(res.data.bills);
+      } else if (res && res.ok && !res.data) {
+        // Cloud is empty! If THIS phone already has data, push it up automatically.
+        const hasLocalData =
+          banks.length > 0 ||
+          partners.length > 0 ||
+          employees.length > 0 ||
+          vendors.length > 0 ||
+          investments.length > 0 ||
+          bills.length > 0;
+        if (hasLocalData) {
+          saveAppDataToCloud({
+            categories,
+            banks,
+            partners,
+            employees,
+            vendors,
+            investments,
+            bills,
+          });
+        }
       }
     });
     return () => {
