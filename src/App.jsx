@@ -755,6 +755,7 @@ export default function App() {
   const [inspectBill, setInspectBill] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [shareModal, setShareModal] = useState(null);
+  const [selectedVendorName, setSelectedVendorName] = useState(null);
 
   // One-tap PWA Install Prompt (Android / Chrome)
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
@@ -1773,77 +1774,220 @@ export default function App() {
             )}
 
             {/* ==================== VENDORS TAB ==================== */}
-            {adminTab === 'vendors' && (
-              <div className="space-y-4">
-                <div className="flex justify-between items-center">
-                  <h2 className="text-lg font-black">{t.vendorsTitle}</h2>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddVendorModal(true)}
-                    className="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold flex items-center gap-1"
-                  >
-                    <Plus className="w-4 h-4" />
-                    {t.addVendorBtn}
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {vendors.map((v) => {
-                    const lockKey = `vendor:${v.id}`;
-                    const isDeactivated = !!deactivatedLinks[lockKey];
-                    return (
-                      <div key={v.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-                        <div className="flex justify-between items-center">
-                          <div>
-                            <div className="font-black text-sm">
-                              {v.name}
+            {adminTab === 'vendors' && (() => {
+              // Combine registered vendors + any unique vendor names from bills
+              const vendorMap = new Map();
+              vendors.forEach((v) => {
+                vendorMap.set(v.name.trim().toLowerCase(), {
+                  ...v,
+                  isRegistered: true,
+                  vendorBills: [],
+                });
+              });
+              bills.forEach((b) => {
+                const key = (b.vendorName || '').trim().toLowerCase();
+                if (!key) return;
+                if (!vendorMap.has(key)) {
+                  vendorMap.set(key, {
+                    id: 'bill-vendor-' + key,
+                    name: b.vendorName.trim(),
+                    phone: '',
+                    defaultCategory: b.category,
+                    isRegistered: false,
+                    vendorBills: [],
+                  });
+                }
+                vendorMap.get(key).vendorBills.push(b);
+              });
+              const allVendorsList = Array.from(vendorMap.values());
+              const activeVendorObj = selectedVendorName
+                ? vendorMap.get(selectedVendorName.trim().toLowerCase()) || null
+                : null;
+
+              return (
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center">
+                    <h2 className="text-lg font-black">{t.vendorsTitle}</h2>
+                    <button
+                      type="button"
+                      onClick={() => setShowAddVendorModal(true)}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold flex items-center gap-1"
+                    >
+                      <Plus className="w-4 h-4" />
+                      {t.addVendorBtn}
+                    </button>
+                  </div>
+
+                  {/* Quick Clickable List of All Vendors */}
+                  {allVendorsList.length > 0 && (
+                    <div className="bg-white rounded-3xl border border-slate-200 p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-black text-slate-900">
+                          All Vendors ({allVendorsList.length})
+                        </h3>
+                        <span className="text-[11px] font-bold text-slate-500">
+                          Tap a vendor to view invoices
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                        {allVendorsList.map((v) => {
+                          const totalBilled = v.vendorBills.reduce((s, b) => s + Number(b.totalAmount || 0), 0);
+                          const isSelected =
+                            activeVendorObj &&
+                            activeVendorObj.name.trim().toLowerCase() === v.name.trim().toLowerCase();
+                          return (
+                            <button
+                              key={v.id}
+                              type="button"
+                              onClick={() => setSelectedVendorName(isSelected ? null : v.name)}
+                              className={`text-left p-3 rounded-2xl border transition ${
+                                isSelected
+                                  ? 'bg-emerald-50 border-emerald-500 shadow-sm'
+                                  : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                              }`}
+                            >
+                              <div className="flex justify-between items-start gap-2">
+                                <div className="font-black text-sm text-slate-900">{v.name}</div>
+                                <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-black text-slate-700">
+                                  {v.vendorBills.length} {v.vendorBills.length === 1 ? 'bill' : 'bills'}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-slate-500 font-semibold mt-0.5">
+                                {v.defaultCategory} {v.phone ? `• ${v.phone}` : ''}
+                              </div>
+                              <div className="text-xs font-black text-emerald-700 mt-1">
+                                Total: {formatINR(totalBilled)}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Selected Vendor's Invoices Panel */}
+                  {activeVendorObj && (
+                    <div className="bg-white rounded-3xl border border-emerald-300 p-4 space-y-3 shadow-sm">
+                      <div className="flex justify-between items-center gap-2">
+                        <div>
+                          <div className="text-[11px] font-black uppercase text-emerald-700">
+                            Vendor Invoices
+                          </div>
+                          <h3 className="text-base font-black text-slate-900">
+                            {activeVendorObj.name} ({activeVendorObj.vendorBills.length})
+                          </h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedVendorName(null)}
+                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                      {activeVendorObj.vendorBills.length === 0 ? (
+                        <div className="text-xs font-bold text-slate-500 py-4 text-center">
+                          No invoices uploaded for this vendor yet.
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {activeVendorObj.vendorBills.map((bill) => (
+                            <div
+                              key={bill.id}
+                              className="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2"
+                            >
+                              <div>
+                                <div className="font-black text-xs text-slate-900">
+                                  {bill.invoiceNumber} • {bill.date}
+                                </div>
+                                <div className="text-[11px] text-slate-500 font-semibold">
+                                  {bill.category} • {t.byLabel} {bill.submittedByName}
+                                </div>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-xs font-black mr-1">{formatINR(bill.totalAmount)}</span>
+                                <StatusPill status={bill.approvalStatus} t={t} />
+                                <StatusPill status={bill.settlementStatus} t={t} />
+                                <button
+                                  type="button"
+                                  onClick={() => setInspectBill(bill)}
+                                  className="px-2.5 py-1 rounded-xl bg-slate-900 text-white text-[11px] font-extrabold flex items-center gap-1"
+                                >
+                                  <Eye className="w-3 h-3" />
+                                  {t.manage}
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Permanent Vendors & Device-Locked Links Cards */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {vendors.map((v) => {
+                      const lockKey = `vendor:${v.id}`;
+                      const isDeactivated = !!deactivatedLinks[lockKey];
+                      return (
+                        <div key={v.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                          <div className="flex justify-between items-center">
+                            <div>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedVendorName(v.name)}
+                                className="font-black text-sm text-left hover:text-emerald-700 transition"
+                              >
+                                {v.name}
+                              </button>
                               {isDeactivated && (
                                 <span className="ml-2 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black uppercase">
                                   {t.linkDeactivated}
                                 </span>
                               )}
+                              <div className="text-xs text-slate-500">{v.phone || t.none} • {v.defaultCategory}</div>
                             </div>
-                            <div className="text-xs text-slate-500">{v.phone || t.none} • {v.defaultCategory}</div>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget({ type: 'vendor', id: v.id, name: v.name })}
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
                           </div>
                           <button
                             type="button"
-                            onClick={() => setDeleteTarget({ type: 'vendor', id: v.id, name: v.name })}
-                            className="p-1.5 rounded-lg bg-rose-50 text-rose-700"
+                            disabled={isDeactivated}
+                            onClick={() => handleCopyLink(v.id, buildPortalLink('vendor', v.id), v.name)}
+                            className={`w-full py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 ${isDeactivated ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-emerald-600 text-white'}`}
                           >
-                            <Trash2 className="w-4 h-4" />
+                            {copiedId === v.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                            {copiedId === v.id ? t.copiedLink : t.copyVendorLink}
                           </button>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={isDeactivated}
-                          onClick={() => handleCopyLink(v.id, buildPortalLink('vendor', v.id), v.name)}
-                          className={`w-full py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 ${isDeactivated ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-emerald-600 text-white'}`}
-                        >
-                          {copiedId === v.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                          {copiedId === v.id ? t.copiedLink : t.copyVendorLink}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleLinkActive(lockKey, v.name)}
-                          className={`w-full py-1.5 rounded-xl text-[11px] font-extrabold border flex items-center justify-center gap-1 ${isDeactivated ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}
-                        >
-                          {isDeactivated ? <RotateCcw className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
-                          {isDeactivated ? t.reactivateLink : t.deactivateLink}
-                        </button>
-                        {deviceLocks[lockKey] && (
                           <button
                             type="button"
-                            onClick={() => handleResetDeviceLock(lockKey, v.name)}
-                            className="w-full py-1.5 rounded-xl bg-amber-50 text-amber-800 text-[11px] font-extrabold border border-amber-200"
+                            onClick={() => handleToggleLinkActive(lockKey, v.name)}
+                            className={`w-full py-1.5 rounded-xl text-[11px] font-extrabold border flex items-center justify-center gap-1 ${isDeactivated ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}
                           >
-                            {t.resetDeviceLock}
+                            {isDeactivated ? <RotateCcw className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
+                            {isDeactivated ? t.reactivateLink : t.deactivateLink}
                           </button>
-                        )}
-                      </div>
-                    );
-                  })}
+                          {deviceLocks[lockKey] && (
+                            <button
+                              type="button"
+                              onClick={() => handleResetDeviceLock(lockKey, v.name)}
+                              className="w-full py-1.5 rounded-xl bg-amber-50 text-amber-800 text-[11px] font-extrabold border border-amber-200"
+                            >
+                              {t.resetDeviceLock}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
         )}
 
