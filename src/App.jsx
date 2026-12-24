@@ -523,6 +523,48 @@ async function uploadToDualGoogleDrives(file, meta) {
   }
 }
 
+// ============================================================================
+// REAL-TIME LINK CONTROL HELPERS (SYNC WITH PRIMARY GOOGLE APPS SCRIPT)
+// ============================================================================
+async function syncLinkStateToCloud(deactivatedLinks, deletedLinks, deviceLocks) {
+  const url = DRIVE_VAULTS.primaryWebAppUrl;
+  if (!url) return { ok: false };
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'syncLinkState',
+        deactivatedLinks,
+        deletedLinks,
+        deviceLocks,
+      }),
+    });
+    return await res.json();
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+async function checkRemoteLinkStatus(lockKey, deviceId) {
+  const url = DRIVE_VAULTS.primaryWebAppUrl;
+  if (!url) return null;
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'claimDeviceLock',
+        lockKey,
+        deviceId,
+      }),
+    });
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
 function StatusPill({ status, t }) {
   const styles = {
     approved: 'bg-emerald-100 text-emerald-800 border-emerald-200',
@@ -685,23 +727,35 @@ export default function App() {
     }
   });
 
+  const [deletedLinks, setDeletedLinks] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('ccb_deleted_links') || '{}');
+    } catch {
+      return {};
+    }
+  });
+
   const showToast = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(''), 2500);
   };
 
-  // Enforce deactivation & first-device lock on shared portal links
+  // Enforce deactivation, deletion & first-device lock across ALL devices via cloud
   useEffect(() => {
     if (!lockedPortalParams) return;
+    let cancelled = false;
+    const { role, id } = lockedPortalParams;
+    const lockKey = `${role}:${id}`;
+    const currentDevice = getOrCreateDeviceId();
+
+    // 1. Immediate local check
     try {
-      const { role, id } = lockedPortalParams;
-      const lockKey = `${role}:${id}`;
       const savedDeactivated = JSON.parse(localStorage.getItem('ccb_deactivated_links') || '{}');
-      if (savedDeactivated[lockKey]) {
+      const savedDeleted = JSON.parse(localStorage.getItem('ccb_deleted_links') || '{}');
+      if (savedDeactivated[lockKey] || savedDeleted[lockKey]) {
         setDeactivatedLinkInfo(true);
         return;
       }
-      const currentDevice = getOrCreateDeviceId();
       const savedLocks = JSON.parse(localStorage.getItem('ccb_device_locks') || '{}');
       if (savedLocks[lockKey] && savedLocks[lockKey] !== currentDevice) {
         setBlockedLinkInfo(true);
@@ -718,6 +772,22 @@ export default function App() {
     } catch {
       // ignore URL parsing errors
     }
+
+    // 2. Real-time cloud check against Owner's Google Apps Script
+    checkRemoteLinkStatus(lockKey, currentDevice).then((remote) => {
+      if (cancelled || !remote || !remote.ok) return;
+      if (remote.deactivated || remote.deleted) {
+        setDeactivatedLinkInfo(true);
+        return;
+      }
+      if (remote.lockedDeviceId && remote.lockedDeviceId !== currentDevice) {
+        setBlockedLinkInfo(true);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [lockedPortalParams]);
 
   const totalMoneyIn = useMemo(() => investments.reduce((s, i) => s + Number(i.amount || 0), 0), [investments]);
@@ -867,9 +937,30 @@ export default function App() {
   const handleConfirmDelete = () => {
     if (!deleteTarget) return;
     if (deleteTarget.type === 'bank') setBanks((prev) => prev.filter((x) => x.id !== deleteTarget.id));
-    if (deleteTarget.type === 'partner') setPartners((prev) => prev.filter((x) => x.id !== deleteTarget.id));
-    if (deleteTarget.type === 'employee') setEmployees((prev) => prev.filter((x) => x.id !== deleteTarget.id));
-    if (deleteTarget.type === 'vendor') setVendors((prev) => prev.filter((x) => x.id !== deleteTarget.id));
+    if (deleteTarget.type === 'partner') {
+      const lockKey = `partner:${deleteTarget.id}`;
+      const nextDeleted = { ...deletedLinks, [lockKey]: true };
+      setDeletedLinks(nextDeleted);
+      try { localStorage.setItem('ccb_deleted_links', JSON.stringify(nextDeleted)); } catch {}
+      syncLinkStateToCloud(deactivatedLinks, nextDeleted, deviceLocks);
+      setPartners((prev) => prev.filter((x) => x.id !== deleteTarget.id));
+    }
+    if (deleteTarget.type === 'employee') {
+      const lockKey = `employee:${deleteTarget.id}`;
+      const nextDeleted = { ...deletedLinks, [lockKey]: true };
+      setDeletedLinks(nextDeleted);
+      try { localStorage.setItem('ccb_deleted_links', JSON.stringify(nextDeleted)); } catch {}
+      syncLinkStateToCloud(deactivatedLinks, nextDeleted, deviceLocks);
+      setEmployees((prev) => prev.filter((x) => x.id !== deleteTarget.id));
+    }
+    if (deleteTarget.type === 'vendor') {
+      const lockKey = `vendor:${deleteTarget.id}`;
+      const nextDeleted = { ...deletedLinks, [lockKey]: true };
+      setDeletedLinks(nextDeleted);
+      try { localStorage.setItem('ccb_deleted_links', JSON.stringify(nextDeleted)); } catch {}
+      syncLinkStateToCloud(deactivatedLinks, nextDeleted, deviceLocks);
+      setVendors((prev) => prev.filter((x) => x.id !== deleteTarget.id));
+    }
     setDeleteTarget(null);
   };
 
@@ -908,6 +999,7 @@ export default function App() {
     } catch {
       // ignore storage errors
     }
+    syncLinkStateToCloud(next, deletedLinks, deviceLocks);
     showToast(`${isNowDeactivated ? t.deactivateLink : t.reactivateLink}: ${name}`);
   };
 
@@ -920,6 +1012,7 @@ export default function App() {
     } catch {
       // ignore storage errors
     }
+    syncLinkStateToCloud(deactivatedLinks, deletedLinks, next);
     showToast(`${t.resetDeviceLock}: ${name}`);
   };
 
