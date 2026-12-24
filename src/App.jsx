@@ -1090,6 +1090,7 @@ export default function App() {
   };
 
   const handleAddVendor = (vendor) => {
+    ensureCategorySaved(vendor.defaultCategory);
     setVendors((prev) => [...prev, { id: 'vendor-' + Date.now(), ...vendor, linkActive: true }]);
     setShowAddVendorModal(false);
   };
@@ -2520,15 +2521,36 @@ function AddVendorModal({ t, categories, onClose, onSave }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [defaultCategory, setDefaultCategory] = useState(categories?.[0] || 'Materials');
+  const [customCategory, setCustomCategory] = useState('');
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const finalCat = defaultCategory === '__OTHER__' ? customCategory.trim() : defaultCategory;
+    if (name.trim() && finalCat) {
+      onSave({ name: name.trim(), phone: phone.trim(), defaultCategory: finalCat });
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-      <form onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave({ name, phone, defaultCategory }); }} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+      <form onSubmit={handleSubmit} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
         <div className="flex justify-between items-center"><h3 className="text-lg font-black">{t.addVendorTitle}</h3><button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-slate-100"><X className="w-5 h-5" /></button></div>
         <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder={t.vendorNamePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
         <input type="text" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t.phonePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
         <select value={defaultCategory} onChange={(e) => setDefaultCategory(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-white">
           {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+          <option value="__OTHER__">{t.otherCategoryOpt}</option>
         </select>
+        {defaultCategory === '__OTHER__' && (
+          <input
+            type="text"
+            required
+            value={customCategory}
+            onChange={(e) => setCustomCategory(e.target.value)}
+            placeholder={t.writeCategoryPlaceholder}
+            className="w-full rounded-xl border border-indigo-300 px-3 py-2.5 text-sm font-bold"
+          />
+        )}
         <button type="submit" className="w-full py-3 rounded-2xl bg-emerald-600 text-white font-black text-sm">{t.saveVendor}</button>
       </form>
     </div>
