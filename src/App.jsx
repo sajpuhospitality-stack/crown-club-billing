@@ -480,7 +480,7 @@ const UI_TEXT = {
     installTipSubtitle: 'ਹੋਮ ਸਕਰੀਨ ਤੋਂ ਇੱਕ ਟੈਪ ਨਾਲ ਇਸ ਪੋਰਟਲ ਨੂੰ ਖੋਲ੍ਹੋ।',
     installBtn: 'ਐਪ ਇੰਸਟਾਲ ਕਰੋ (ਇੱਕ ਟੈਪ)',
     installAndroid: 'Android (Chrome): ਉੱਪਰ ਸੱਜੇ ਪਾਸੇ ⋮ ਮੀਨੂ ਦਬਾਓ → "Install and create shortcut" ਜਾਂ "Add to Home screen"।',
-    installIos: 'iPhone (Safari): ਹੇਠਾਂ Share ਆਈਕਨ ਦਬਾਓ → "Add to Home Screen"।',
+    installIos: 'iPhone (Safari): ਹੇਠਾਂ Share ਆइकਨ ਦਬਾਓ → "Add to Home Screen"।',
     installGotIt: 'ਸਮਝ ਗਿਆ, ਦੁਬਾਰਾ ਨਾ ਦਿਖਾਓ',
     helpTitle: 'ਤੁਰੰਤ ਗਾਈਡ (Help)',
     helpClose: 'ਸਮਝ ਗਿਆ',
@@ -1254,7 +1254,6 @@ export default function App() {
     const lockKey = `${role}:${id}`;
     const currentDevice = getOrCreateDeviceId();
 
-    // 1. Immediate local check
     try {
       const savedDeactivated = JSON.parse(localStorage.getItem('ccb_deactivated_links') || '{}');
       const savedDeleted = JSON.parse(localStorage.getItem('ccb_deleted_links') || '{}');
@@ -1279,7 +1278,6 @@ export default function App() {
       // ignore URL parsing errors
     }
 
-    // 2. Real-time cloud check against Owner's Google Apps Script
     checkRemoteLinkStatus(lockKey, currentDevice).then((remote) => {
       if (cancelled || !remote || !remote.ok) return;
       if (remote.deactivated || remote.deleted) {
@@ -1349,6 +1347,11 @@ export default function App() {
           role: 'Staff',
         }
       : null);
+
+  const activeVendor =
+    lockedPortalParams?.role === 'vendor'
+      ? vendors.find((v) => v.id === lockedPortalParams.id) || null
+      : null;
 
   // Determine which portal tutorial to show when the user taps the `?` icon
   const currentHelpContent = useMemo(() => {
@@ -2402,7 +2405,6 @@ export default function App() {
 
             {/* ==================== VENDORS TAB ==================== */}
             {adminTab === 'vendors' && (() => {
-              // Combine registered vendors + any unique vendor names from bills
               const vendorMap = new Map();
               vendors.forEach((v) => {
                 vendorMap.set(v.name.trim().toLowerCase(), {
@@ -2445,7 +2447,6 @@ export default function App() {
                     </button>
                   </div>
 
-                  {/* Quick Clickable List of All Vendors */}
                   {allVendorsList.length > 0 && (
                     <div className="bg-white rounded-3xl border border-slate-200 p-4 space-y-3">
                       <div className="flex items-center justify-between gap-2">
@@ -2492,7 +2493,6 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Selected Vendor's Invoices Panel */}
                   {activeVendorObj && (
                     <div className="bg-white rounded-3xl border border-emerald-300 p-4 space-y-3 shadow-sm">
                       <div className="flex justify-between items-center gap-2">
@@ -2551,7 +2551,6 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Permanent Vendors & Device-Locked Links Cards */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     {vendors.map((v) => {
                       const lockKey = `vendor:${v.id}`;
@@ -2651,7 +2650,6 @@ export default function App() {
         {/* ==================== PARTNER VIEW ==================== */}
         {activePartner && (
           <div className="space-y-4">
-            {/* Admin-only Partner Switcher to preview any partner's view */}
             {!isLockedPortalSession && partners.length > 1 && (
               <div className="flex flex-wrap items-center gap-2">
                 {partners.map((p) => (
@@ -2718,7 +2716,6 @@ export default function App() {
         {/* ==================== EMPLOYEE VIEW ==================== */}
         {activeEmployee && (
           <div className="space-y-4">
-            {/* Admin-only Employee Switcher to preview any employee's view */}
             {!isLockedPortalSession && employees.length > 1 && (
               <div className="flex flex-wrap items-center gap-2">
                 {employees.map((e) => (
@@ -2762,6 +2759,7 @@ export default function App() {
             vendors={vendors}
             categories={categories}
             bills={bills}
+            activeVendor={activeVendor}
             onSubmit={handleAddBill}
             showToast={showToast}
           />
@@ -3082,16 +3080,23 @@ export default function App() {
 // ============================================================================
 // 5. SUB-COMPONENTS & MODALS
 // ============================================================================
-function VendorSimplePortal({ t, vendors, categories, bills, onSubmit, showToast }) {
-  const [vendorName, setVendorName] = useState('');
+function VendorSimplePortal({ t, vendors, categories, bills, activeVendor, onSubmit, showToast }) {
+  const [vendorName, setVendorName] = useState(activeVendor?.name || '');
   const [invoiceNumber, setInvoiceNumber] = useState('');
-  const [category, setCategory] = useState(categories[0] || 'Materials');
+  const [category, setCategory] = useState(activeVendor?.defaultCategory || categories[0] || 'Materials');
   const [customCategory, setCustomCategory] = useState('');
   const [totalAmount, setTotalAmount] = useState('');
   const [invoiceFile, setInvoiceFile] = useState(null);
   const [invoiceFileObj, setInvoiceFileObj] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [lookupNo, setLookupNo] = useState('');
+
+  useEffect(() => {
+    if (activeVendor?.name && !vendorName) {
+      setVendorName(activeVendor.name);
+      if (activeVendor.defaultCategory) setCategory(activeVendor.defaultCategory);
+    }
+  }, [activeVendor, vendorName]);
 
   const foundBill = useMemo(() => {
     const q = lookupNo.trim().toLowerCase();
@@ -3121,7 +3126,7 @@ function VendorSimplePortal({ t, vendors, categories, bills, onSubmit, showToast
       totalAmount: Number(totalAmount),
       invoiceFile,
     });
-    setVendorName('');
+    setVendorName(activeVendor?.name || '');
     setInvoiceNumber('');
     setCustomCategory('');
     setTotalAmount('');
@@ -3131,59 +3136,72 @@ function VendorSimplePortal({ t, vendors, categories, bills, onSubmit, showToast
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-      <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
-        <h2 className="text-lg font-black">{t.vendorBillPortal}</h2>
-        <select
-          onChange={(e) => {
-            const v = vendors.find((x) => x.id === e.target.value);
-            if (v) {
-              setVendorName(v.name);
-              setCategory(v.defaultCategory || categories[0]);
-            }
-          }}
-          className="w-full rounded-xl border border-indigo-200 bg-indigo-50/50 px-3 py-2 text-sm font-bold"
-        >
-          <option value="">{t.selectVendorOpt}</option>
-          {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-        </select>
-        <input type="text" required value={vendorName} onChange={(e) => setVendorName(e.target.value)} placeholder={t.shopNamePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
-        <div className="grid grid-cols-2 gap-2">
-          <input type="text" required value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} placeholder={t.invoicePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
-          <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-white">
-            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-            <option value="__OTHER__">{t.otherCategoryOpt}</option>
-          </select>
-        </div>
-        {category === '__OTHER__' && (
-          <input type="text" required value={customCategory} onChange={(e) => setCustomCategory(e.target.value)} placeholder={t.writeCategoryPlaceholder} className="w-full rounded-xl border border-indigo-300 px-3 py-2.5 text-sm font-bold" />
-        )}
-        <input type="number" required min="1" value={totalAmount} onChange={(e) => setTotalAmount(e.target.value)} placeholder={t.totalAmountPlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
-        <div className="grid grid-cols-2 gap-2">
-          <label className="cursor-pointer py-2 px-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-extrabold flex items-center justify-center gap-1">
-            <Camera className="w-4 h-4" />{t.takePhotoBtn}
-            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setInvoiceFileObj(f); setInvoiceFile(f?.name || null); }} />
-          </label>
-          <label className="cursor-pointer py-2 px-3 rounded-xl bg-slate-100 border border-slate-300 text-slate-800 text-xs font-extrabold flex items-center justify-center gap-1">
-            <Upload className="w-4 h-4" />{t.uploadFileBtn}
-            <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setInvoiceFileObj(f); setInvoiceFile(f?.name || null); }} />
-          </label>
-        </div>
-        {invoiceFile && <div className="text-xs font-bold text-emerald-700">{t.attached}: {invoiceFile}</div>}
-        <button type="submit" disabled={uploading} className="w-full py-3 rounded-2xl bg-indigo-600 text-white font-black text-sm">
-          {uploading ? t.syncingDrive : t.submitBillBtn}
-        </button>
-      </form>
-
-      <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
-        <h3 className="text-base font-black">{t.checkBillStatus}</h3>
-        <input type="text" value={lookupNo} onChange={(e) => setLookupNo(e.target.value)} placeholder={t.enterInvoicePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
-        {foundBill && (
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-            <div className="flex justify-between font-black text-sm"><span>{foundBill.vendorName}</span><span>{formatINR(foundBill.totalAmount)}</span></div>
-            <div className="flex gap-2"><StatusPill status={foundBill.approvalStatus} t={t} /><StatusPill status={foundBill.settlementStatus} t={t} /></div>
+    <div className="space-y-4">
+      {activeVendor && (
+        <div className="bg-white rounded-3xl border border-slate-200 p-5 flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <div className="text-xs font-extrabold text-emerald-700 uppercase">{t.vendorPortal}</div>
+            <h2 className="text-xl font-black">{activeVendor.name}</h2>
+            {activeVendor.defaultCategory && (
+              <p className="text-xs text-slate-500">{activeVendor.defaultCategory}</p>
+            )}
           </div>
-        )}
+        </div>
+      )}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
+          <h2 className="text-lg font-black">{t.vendorBillPortal}</h2>
+          <select
+            onChange={(e) => {
+              const v = vendors.find((x) => x.id === e.target.value);
+              if (v) {
+                setVendorName(v.name);
+                setCategory(v.defaultCategory || categories[0]);
+              }
+            }}
+            className="w-full rounded-xl border border-indigo-200 bg-indigo-50/50 px-3 py-2 text-sm font-bold"
+          >
+            <option value="">{t.selectVendorOpt}</option>
+            {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+          </select>
+          <input type="text" required value={vendorName} onChange={(e) => setVendorName(e.target.value)} placeholder={t.shopNamePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+          <div className="grid grid-cols-2 gap-2">
+            <input type="text" required value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} placeholder={t.invoicePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+            <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-white">
+              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+              <option value="__OTHER__">{t.otherCategoryOpt}</option>
+            </select>
+          </div>
+          {category === '__OTHER__' && (
+            <input type="text" required value={customCategory} onChange={(e) => setCustomCategory(e.target.value)} placeholder={t.writeCategoryPlaceholder} className="w-full rounded-xl border border-indigo-300 px-3 py-2.5 text-sm font-bold" />
+          )}
+          <input type="number" required min="1" value={totalAmount} onChange={(e) => setTotalAmount(e.target.value)} placeholder={t.totalAmountPlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+          <div className="grid grid-cols-2 gap-2">
+            <label className="cursor-pointer py-2 px-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-extrabold flex items-center justify-center gap-1">
+              <Camera className="w-4 h-4" />{t.takePhotoBtn}
+              <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setInvoiceFileObj(f); setInvoiceFile(f?.name || null); }} />
+            </label>
+            <label className="cursor-pointer py-2 px-3 rounded-xl bg-slate-100 border border-slate-300 text-slate-800 text-xs font-extrabold flex items-center justify-center gap-1">
+              <Upload className="w-4 h-4" />{t.uploadFileBtn}
+              <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setInvoiceFileObj(f); setInvoiceFile(f?.name || null); }} />
+            </label>
+          </div>
+          {invoiceFile && <div className="text-xs font-bold text-emerald-700">{t.attached}: {invoiceFile}</div>}
+          <button type="submit" disabled={uploading} className="w-full py-3 rounded-2xl bg-indigo-600 text-white font-black text-sm">
+            {uploading ? t.syncingDrive : t.submitBillBtn}
+          </button>
+        </form>
+
+        <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
+          <h3 className="text-base font-black">{t.checkBillStatus}</h3>
+          <input type="text" value={lookupNo} onChange={(e) => setLookupNo(e.target.value)} placeholder={t.enterInvoicePlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+          {foundBill && (
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+              <div className="flex justify-between font-black text-sm"><span>{foundBill.vendorName}</span><span>{formatINR(foundBill.totalAmount)}</span></div>
+              <div className="flex gap-2"><StatusPill status={foundBill.approvalStatus} t={t} /><StatusPill status={foundBill.settlementStatus} t={t} /></div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -3271,7 +3289,6 @@ function EasyAddBillModal({ t, isAdmin, roleFolder, personName, categories, onCl
           ))}
         </div>
 
-        {/* Part 1: Shop Invoice / Bill */}
         <div className="p-3 rounded-2xl bg-indigo-50/60 border border-indigo-100 space-y-2">
           <div className="text-[11px] font-black text-indigo-900">1. Shop Invoice / Bill</div>
           <div className="grid grid-cols-2 gap-2">
@@ -3287,7 +3304,6 @@ function EasyAddBillModal({ t, isAdmin, roleFolder, personName, categories, onCl
           {invoiceFile && <div className="text-[11px] font-bold text-emerald-700">{t.attached}: {invoiceFile}</div>}
         </div>
 
-        {/* Part 2: Card Machine Slip / Payment Receipt (Optional) */}
         <div className="p-3 rounded-2xl bg-emerald-50/60 border border-emerald-100 space-y-2">
           <div className="text-[11px] font-black text-emerald-900">2. Payment / Card Slip (Optional)</div>
           <div className="grid grid-cols-2 gap-2">
