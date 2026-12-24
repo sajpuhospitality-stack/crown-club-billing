@@ -1024,9 +1024,12 @@ export default function App() {
       approvalStatus: activeRole === 'admin' && !isLockedPortalSession ? 'approved' : 'pending',
       settlementStatus: 'unpaid',
       invoiceFile: billData.invoiceFile || null,
-      receiptFile: null,
+      receiptFile: billData.receiptFile || null,
       utr: '',
-      history: [`Submitted (${billData.vendorName})`],
+      history: [
+        `Submitted (${billData.vendorName})`,
+        ...(billData.receiptFile ? [`Payment/Card Slip attached: ${billData.receiptFile}`] : []),
+      ],
     };
     setBills((prev) => [newBill, ...prev]);
     setShowAddBillModal(false);
@@ -1867,6 +1870,25 @@ export default function App() {
         {/* ==================== PARTNER VIEW ==================== */}
         {activePartner && (
           <div className="space-y-4">
+            {/* Admin-only Partner Switcher to preview any partner's view */}
+            {!isLockedPortalSession && partners.length > 1 && (
+              <div className="flex flex-wrap items-center gap-2">
+                {partners.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setActiveRole(p.id)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                      activePartner.id === p.id
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-indigo-50'
+                    }`}
+                  >
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="bg-white rounded-3xl border border-slate-200 p-5 flex flex-wrap justify-between items-center gap-3">
               <div>
                 <div className="text-xs font-extrabold text-indigo-700 uppercase">{t.partnerView}</div>
@@ -2301,6 +2323,8 @@ function EasyAddBillModal({ t, isAdmin, roleFolder, personName, categories, onCl
   const [paymentMode, setPaymentMode] = useState('UPI');
   const [invoiceFile, setInvoiceFile] = useState(null);
   const [invoiceFileObj, setInvoiceFileObj] = useState(null);
+  const [receiptFile, setReceiptFile] = useState(null);
+  const [receiptFileObj, setReceiptFileObj] = useState(null);
   const [uploading, setUploading] = useState(false);
 
   const handleSubmit = async (e) => {
@@ -2308,14 +2332,31 @@ function EasyAddBillModal({ t, isAdmin, roleFolder, personName, categories, onCl
     const finalCat = category === '__OTHER__' ? customCategory.trim() : category;
     if (!vendorName.trim() || !totalAmount || !finalCat) return;
     setUploading(true);
+    const uploads = [];
     if (invoiceFileObj) {
-      await uploadToDualGoogleDrives(invoiceFileObj, {
-        roleFolder,
-        personName,
-        vendorName: vendorName.trim(),
-        invoiceNumber: invoiceNumber.trim() || 'BILL',
-        docType: 'bill',
-      });
+      uploads.push(
+        uploadToDualGoogleDrives(invoiceFileObj, {
+          roleFolder,
+          personName,
+          vendorName: vendorName.trim(),
+          invoiceNumber: invoiceNumber.trim() || 'BILL',
+          docType: 'bill',
+        })
+      );
+    }
+    if (receiptFileObj) {
+      uploads.push(
+        uploadToDualGoogleDrives(receiptFileObj, {
+          roleFolder,
+          personName,
+          vendorName: vendorName.trim(),
+          invoiceNumber: invoiceNumber.trim() || 'BILL',
+          docType: 'receipt',
+        })
+      );
+    }
+    if (uploads.length > 0) {
+      await Promise.allSettled(uploads);
       showToast(t.syncSuccess);
     }
     onSave({
@@ -2325,13 +2366,14 @@ function EasyAddBillModal({ t, isAdmin, roleFolder, personName, categories, onCl
       totalAmount: Number(totalAmount),
       paymentMode,
       invoiceFile,
+      receiptFile,
     });
     setUploading(false);
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-      <form onSubmit={handleSubmit} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+    <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 overflow-y-auto">
+      <form onSubmit={handleSubmit} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl my-auto">
         <div className="flex justify-between items-center">
           <h3 className="text-lg font-black">{t.addNewBillBtn}</h3>
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-slate-100"><X className="w-5 h-5" /></button>
@@ -2353,17 +2395,39 @@ function EasyAddBillModal({ t, isAdmin, roleFolder, personName, categories, onCl
             <button key={m} type="button" onClick={() => setPaymentMode(m)} className={`px-3 py-1 rounded-xl text-xs font-extrabold border ${paymentMode === m ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700'}`}>{m}</button>
           ))}
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <label className="cursor-pointer py-2 px-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-extrabold flex items-center justify-center gap-1">
-            <Camera className="w-4 h-4" />{t.takePhotoBtn}
-            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setInvoiceFileObj(f); setInvoiceFile(f?.name || null); }} />
-          </label>
-          <label className="cursor-pointer py-2 px-3 rounded-xl bg-slate-100 border border-slate-300 text-slate-800 text-xs font-extrabold flex items-center justify-center gap-1">
-            <Upload className="w-4 h-4" />{t.uploadFileBtn}
-            <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setInvoiceFileObj(f); setInvoiceFile(f?.name || null); }} />
-          </label>
+
+        {/* Part 1: Shop Invoice / Bill */}
+        <div className="p-3 rounded-2xl bg-indigo-50/60 border border-indigo-100 space-y-2">
+          <div className="text-[11px] font-black text-indigo-900">1. Shop Invoice / Bill</div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="cursor-pointer py-2 px-3 rounded-xl bg-white border border-indigo-200 text-indigo-800 text-xs font-extrabold flex items-center justify-center gap-1">
+              <Camera className="w-4 h-4" />{t.takePhotoBtn}
+              <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setInvoiceFileObj(f); setInvoiceFile(f?.name || null); }} />
+            </label>
+            <label className="cursor-pointer py-2 px-3 rounded-xl bg-white border border-slate-300 text-slate-800 text-xs font-extrabold flex items-center justify-center gap-1">
+              <Upload className="w-4 h-4" />{t.uploadFileBtn}
+              <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setInvoiceFileObj(f); setInvoiceFile(f?.name || null); }} />
+            </label>
+          </div>
+          {invoiceFile && <div className="text-[11px] font-bold text-emerald-700">{t.attached}: {invoiceFile}</div>}
         </div>
-        {invoiceFile && <div className="text-xs font-bold text-emerald-700">{t.attached}: {invoiceFile}</div>}
+
+        {/* Part 2: Card Machine Slip / Payment Receipt (Optional) */}
+        <div className="p-3 rounded-2xl bg-emerald-50/60 border border-emerald-100 space-y-2">
+          <div className="text-[11px] font-black text-emerald-900">2. Payment / Card Slip (Optional)</div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="cursor-pointer py-2 px-3 rounded-xl bg-white border border-emerald-200 text-emerald-800 text-xs font-extrabold flex items-center justify-center gap-1">
+              <Camera className="w-4 h-4" />{t.snapReceipt}
+              <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setReceiptFileObj(f); setReceiptFile(f?.name || null); }} />
+            </label>
+            <label className="cursor-pointer py-2 px-3 rounded-xl bg-white border border-slate-300 text-slate-800 text-xs font-extrabold flex items-center justify-center gap-1">
+              <Upload className="w-4 h-4" />{t.uploadFileBtn}
+              <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; setReceiptFileObj(f); setReceiptFile(f?.name || null); }} />
+            </label>
+          </div>
+          {receiptFile && <div className="text-[11px] font-bold text-emerald-700">{t.attached}: {receiptFile}</div>}
+        </div>
+
         <button type="submit" disabled={uploading} className="w-full py-3 rounded-2xl bg-indigo-600 text-white font-black text-sm">
           {uploading ? t.syncingDrive : isAdmin ? t.saveApprovedBill : t.saveBill}
         </button>
