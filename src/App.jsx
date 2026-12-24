@@ -32,6 +32,7 @@ import {
   HelpCircle,
   Volume2,
   Square,
+  Pencil,
 } from 'lucide-react';
 
 // ============================================================================
@@ -756,6 +757,7 @@ export default function App() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [shareModal, setShareModal] = useState(null);
   const [selectedVendorName, setSelectedVendorName] = useState(null);
+  const [editTarget, setEditTarget] = useState(null);
 
   // One-tap PWA Install Prompt (Android / Chrome)
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
@@ -1097,6 +1099,57 @@ export default function App() {
     ensureCategorySaved(vendor.defaultCategory);
     setVendors((prev) => [...prev, { id: 'vendor-' + Date.now(), ...vendor, linkActive: true }]);
     setShowAddVendorModal(false);
+  };
+
+  const handleSaveEdit = (updated) => {
+    if (!editTarget) return;
+    if (editTarget.type === 'partner') {
+      const oldName = editTarget.data.name;
+      const newName = updated.name.trim();
+      setPartners((prev) => prev.map((p) => (p.id === editTarget.data.id ? { ...p, name: newName } : p)));
+      if (oldName && oldName !== newName) {
+        setInvestments((prev) => prev.map((inv) => (inv.contributor === oldName ? { ...inv, contributor: newName } : inv)));
+        setBills((prev) =>
+          prev.map((b) => (b.submittedByRole === editTarget.data.id ? { ...b, submittedByName: newName } : b))
+        );
+      }
+      showToast(`Updated Partner: ${newName}`);
+    } else if (editTarget.type === 'employee') {
+      const newName = updated.name.trim();
+      const newRole = updated.role.trim() || 'Staff';
+      setEmployees((prev) =>
+        prev.map((e) => (e.id === editTarget.data.id ? { ...e, name: newName, role: newRole } : e))
+      );
+      setBills((prev) =>
+        prev.map((b) => (b.submittedByRole === editTarget.data.id ? { ...b, submittedByName: newName } : b))
+      );
+      showToast(`Updated Employee: ${newName}`);
+    } else if (editTarget.type === 'vendor') {
+      const oldName = editTarget.data.name;
+      const newName = updated.name.trim();
+      const newPhone = updated.phone.trim();
+      const newCat = updated.defaultCategory;
+      ensureCategorySaved(newCat);
+      setVendors((prev) =>
+        prev.map((v) =>
+          v.id === editTarget.data.id ? { ...v, name: newName, phone: newPhone, defaultCategory: newCat } : v
+        )
+      );
+      if (oldName && oldName !== newName) {
+        setBills((prev) =>
+          prev.map((b) =>
+            b.vendorName.trim().toLowerCase() === oldName.trim().toLowerCase()
+              ? { ...b, vendorName: newName }
+              : b
+          )
+        );
+        if (selectedVendorName && selectedVendorName.trim().toLowerCase() === oldName.trim().toLowerCase()) {
+          setSelectedVendorName(newName);
+        }
+      }
+      showToast(`Updated Vendor: ${newName}`);
+    }
+    setEditTarget(null);
   };
 
   const handleConfirmDelete = () => {
@@ -1597,7 +1650,9 @@ export default function App() {
                       <div className="flex justify-between items-start gap-2">
                         <div>
                           <div className="font-black text-sm">{b.name}</div>
-                          <div className="text-xs text-slate-500">{b.nickname} • •••• {b.last4}</div>
+                          <div className="text-xs text-slate-500 font-semibold">
+                            {b.nickname} •••• {b.last4}
+                          </div>
                         </div>
                         <button
                           type="button"
@@ -1636,20 +1691,30 @@ export default function App() {
                       <div key={p.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
                         <div className="flex justify-between items-center gap-2">
                           <div>
-                            <span className="font-black text-sm">{p.name}</span>
+                            <div className="font-black text-sm">{p.name}</div>
                             {isDeactivated && (
-                              <span className="ml-2 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black uppercase">
+                              <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black uppercase">
                                 {t.linkDeactivated}
                               </span>
                             )}
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget({ type: 'partner', id: p.id, name: p.name })}
-                            className="p-1.5 rounded-lg bg-rose-50 text-rose-700"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setEditTarget({ type: 'partner', data: p })}
+                              className="p-1.5 rounded-lg bg-indigo-50 text-indigo-700"
+                              title="Edit Partner"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget({ type: 'partner', id: p.id, name: p.name })}
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
                         <button
                           type="button"
@@ -1720,25 +1785,33 @@ export default function App() {
                     const isDeactivated = !!deactivatedLinks[lockKey];
                     return (
                       <div key={e.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-                        <div className="flex justify-between items-center">
+                        <div className="flex justify-between items-center gap-2">
                           <div>
-                            <div className="font-black text-sm">
-                              {e.name}
-                              {isDeactivated && (
-                                <span className="ml-2 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black uppercase">
-                                  {t.linkDeactivated}
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-xs text-slate-500">{e.role}</div>
+                            <div className="font-black text-sm">{e.name}</div>
+                            <div className="text-xs text-slate-500 font-semibold">{e.role || 'Staff'}</div>
+                            {isDeactivated && (
+                              <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black uppercase">
+                                {t.linkDeactivated}
+                              </span>
+                            )}
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget({ type: 'employee', id: e.id, name: e.name })}
-                            className="p-1.5 rounded-lg bg-rose-50 text-rose-700"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setEditTarget({ type: 'employee', data: e })}
+                              className="p-1.5 rounded-lg bg-amber-50 text-amber-700"
+                              title="Edit Employee"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget({ type: 'employee', id: e.id, name: e.name })}
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
                         <button
                           type="button"
@@ -2328,6 +2401,15 @@ export default function App() {
       {showAddVendorModal && (
         <AddVendorModal t={t} categories={categories} onClose={() => setShowAddVendorModal(false)} onSave={handleAddVendor} />
       )}
+      {editTarget && (
+        <EditEntityModal
+          t={t}
+          target={editTarget}
+          categories={categories}
+          onClose={() => setEditTarget(null)}
+          onSave={handleSaveEdit}
+        />
+      )}
       {inspectBill && (
         <EasyBillViewerModal
           t={t}
@@ -2781,6 +2863,112 @@ function AddVendorModal({ t, categories, onClose, onSave }) {
           />
         )}
         <button type="submit" className="w-full py-3 rounded-2xl bg-emerald-600 text-white font-black text-sm">{t.saveVendor}</button>
+      </form>
+    </div>
+  );
+}
+
+function EditEntityModal({ t, target, categories, onClose, onSave }) {
+  const isPartner = target.type === 'partner';
+  const isEmployee = target.type === 'employee';
+  const isVendor = target.type === 'vendor';
+
+  const [name, setName] = useState(target.data.name || '');
+  const [role, setRole] = useState(target.data.role || 'Staff');
+  const [phone, setPhone] = useState(target.data.phone || '');
+  const [defaultCategory, setDefaultCategory] = useState(
+    categories.includes(target.data.defaultCategory) ? target.data.defaultCategory : categories[0] || 'Materials'
+  );
+  const [customCategory, setCustomCategory] = useState('');
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    if (isVendor) {
+      const finalCat = defaultCategory === '__OTHER__' ? customCategory.trim() : defaultCategory;
+      if (!finalCat) return;
+      onSave({ name, phone, defaultCategory: finalCat });
+    } else if (isEmployee) {
+      onSave({ name, role });
+    } else {
+      onSave({ name });
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+      <form onSubmit={handleSubmit} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+        <div className="flex justify-between items-center">
+          <h3 className="text-lg font-black">
+            {isPartner ? 'Edit Partner' : isEmployee ? 'Edit Employee' : 'Edit Vendor'}
+          </h3>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-slate-100">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <input
+          type="text"
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Name"
+          className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold"
+        />
+        {isEmployee && (
+          <input
+            type="text"
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+            placeholder={t.rolePlaceholder}
+            className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+          />
+        )}
+        {isVendor && (
+          <>
+            <input
+              type="text"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder={t.phonePlaceholder}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+            />
+            <select
+              value={defaultCategory}
+              onChange={(e) => setDefaultCategory(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-white"
+            >
+              {categories.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+              <option value="__OTHER__">{t.otherCategoryOpt}</option>
+            </select>
+            {defaultCategory === '__OTHER__' && (
+              <input
+                type="text"
+                required
+                value={customCategory}
+                onChange={(e) => setCustomCategory(e.target.value)}
+                placeholder={t.writeCategoryPlaceholder}
+                className="w-full rounded-xl border border-indigo-300 px-3 py-2.5 text-sm font-bold"
+              />
+            )}
+          </>
+        )}
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <button
+            type="button"
+            onClick={onClose}
+            className="py-2.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-extrabold"
+          >
+            {t.cancel}
+          </button>
+          <button
+            type="submit"
+            className="py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black"
+          >
+            {t.save}
+          </button>
+        </div>
       </form>
     </div>
   );
