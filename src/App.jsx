@@ -1140,6 +1140,7 @@ export default function App() {
       try {
         sessionStorage.setItem('ccb_owner_unlocked', '1');
         sessionStorage.setItem('ccb_owner_pin', clean);
+        localStorage.setItem('ccb_bio_owner_pin', btoa(clean));
       } catch {
         // ignore
       }
@@ -1156,6 +1157,12 @@ export default function App() {
         setOwnerUnlocked(true);
         try {
           sessionStorage.setItem('ccb_owner_unlocked', '1');
+          const savedBioPin = localStorage.getItem('ccb_bio_owner_pin');
+          if (savedBioPin) {
+            const decoded = atob(savedBioPin);
+            setSessionOwnerPin(decoded);
+            sessionStorage.setItem('ccb_owner_pin', decoded);
+          }
         } catch {
           // ignore
         }
@@ -1641,6 +1648,8 @@ export default function App() {
     }
     if (sessionOwnerPin) {
       savePortalTokenRemote(sessionOwnerPin, token, role, id);
+    } else {
+      showToast('⚠️ Lock & unlock with your 6-digit PIN once so this link saves to the cloud.');
     }
     try {
       const url = new URL(window.location.href);
