@@ -1038,8 +1038,12 @@ export default function App() {
       prev.map((b) => {
         if (b.id !== id) return b;
         const nextHistory = [...(b.history || [])];
-        if (patch.approvalStatus) nextHistory.push(`Status → ${patch.approvalStatus}`);
-        if (patch.settlementStatus === 'paid') nextHistory.push(`Paid ${patch.utr ? `(${patch.utr})` : ''}`);
+        if (patch.approvalStatus && patch.approvalStatus !== b.approvalStatus) {
+          nextHistory.push(`Status: ${patch.approvalStatus}`);
+        }
+        if (patch.settlementStatus === 'paid' && b.settlementStatus !== 'paid') {
+          nextHistory.push(`Marked Paid${patch.utr ? ` (UTR: ${patch.utr})` : ''}`);
+        }
         const updated = { ...b, ...patch, history: nextHistory };
         if (inspectBill?.id === id) setInspectBill(updated);
         return updated;
@@ -1047,15 +1051,24 @@ export default function App() {
     );
   };
 
-  const handleAddMoney = ({ contributor, amount, bankId }) => {
+  const handleAddMoney = ({ contributor, amount, bankId, paymentMode, note }) => {
     setInvestments((prev) => [
-      { id: 'inv-' + Date.now(), contributor, amount, bankId, date: new Date().toISOString().slice(0, 10) },
+      {
+        id: 'inv-' + Date.now(),
+        contributor,
+        amount,
+        bankId,
+        paymentMode: paymentMode || 'Cash',
+        note: note || '',
+        date: new Date().toISOString().slice(0, 10),
+      },
       ...prev,
     ]);
-    if (bankId !== 'CASH') {
+    if (bankId && !['CASH', 'BANK_TRANSFER', 'UPI', 'CHEQUE', '__OTHER__'].includes(bankId)) {
       setBanks((prev) => prev.map((b) => (b.id === bankId ? { ...b, balance: b.balance + amount } : b)));
     }
     setShowAddMoneyModal(false);
+    showToast(`${t.addMoneyBtn} ✓`);
   };
 
   const handleAddBank = (bank) => {
@@ -2362,20 +2375,93 @@ function AddMoneyModal({ t, banks, partners, onClose, onSave }) {
   const [contributor, setContributor] = useState('Owner (Admin)');
   const [amount, setAmount] = useState('');
   const [bankId, setBankId] = useState(banks[0]?.id || 'CASH');
+  const [customMode, setCustomMode] = useState('');
+  const [note, setNote] = useState('');
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!amount) return;
+    let paymentMode = 'Cash';
+    if (bankId === 'CASH') paymentMode = 'Cash';
+    else if (bankId === 'BANK_TRANSFER') paymentMode = 'Bank Transfer';
+    else if (bankId === 'UPI') paymentMode = 'UPI';
+    else if (bankId === 'CHEQUE') paymentMode = 'Cheque';
+    else if (bankId === '__OTHER__') paymentMode = customMode.trim() || 'Other';
+    else {
+      const bank = banks.find((b) => b.id === bankId);
+      paymentMode = bank ? `${bank.name} (•••• ${bank.last4})` : 'Bank Account';
+    }
+    onSave({
+      contributor,
+      amount: Number(amount),
+      bankId,
+      paymentMode,
+      note: note.trim(),
+    });
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-      <form onSubmit={(e) => { e.preventDefault(); if (amount) onSave({ contributor, amount: Number(amount), bankId }); }} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
-        <div className="flex justify-between items-center"><h3 className="text-lg font-black">{t.addMoneyBtn}</h3><button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-slate-100"><X className="w-5 h-5" /></button></div>
-        <select value={contributor} onChange={(e) => setContributor(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-white">
+      <form onSubmit={handleSubmit} className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl">
+        <div className="flex justify-between items-center">
+          <h3 className="text-lg font-black">{t.addMoneyBtn}</h3>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg bg-slate-100">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <select
+          value={contributor}
+          onChange={(e) => setContributor(e.target.value)}
+          className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-white"
+        >
           <option value="Owner (Admin)">{t.ownerRole}</option>
-          {partners.map((p) => <option key={p.id} value={p.name}>{p.name}</option>)}
+          {partners.map((p) => (
+            <option key={p.id} value={p.name}>{p.name}</option>
+          ))}
         </select>
-        <input type="number" required min="1" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={t.totalAmountPlaceholder} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
-        <select value={bankId} onChange={(e) => setBankId(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-white">
-          {banks.map((b) => <option key={b.id} value={b.id}>{b.name} (•••• {b.last4})</option>)}
+        <input
+          type="number"
+          required
+          min="1"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          placeholder={t.totalAmountPlaceholder}
+          className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold"
+        />
+        <select
+          value={bankId}
+          onChange={(e) => setBankId(e.target.value)}
+          className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold bg-white"
+        >
+          {banks.map((b) => (
+            <option key={b.id} value={b.id}>{b.name} (•••• {b.last4})</option>
+          ))}
           <option value="CASH">Cash</option>
+          <option value="BANK_TRANSFER">Bank Transfer</option>
+          <option value="UPI">UPI</option>
+          <option value="CHEQUE">Cheque</option>
+          <option value="__OTHER__">Other (Write your own)</option>
         </select>
-        <button type="submit" className="w-full py-3 rounded-2xl bg-emerald-600 text-white font-black text-sm">{t.save}</button>
+        {bankId === '__OTHER__' && (
+          <input
+            type="text"
+            required
+            value={customMode}
+            onChange={(e) => setCustomMode(e.target.value)}
+            placeholder="Write payment method (e.g. RTGS, Gold, Loan)"
+            className="w-full rounded-xl border border-indigo-300 px-3 py-2.5 text-sm font-bold"
+          />
+        )}
+        <textarea
+          rows={2}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Transaction details / Note (UTR #, Cheque #, sender info...)"
+          className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold resize-none"
+        />
+        <button type="submit" className="w-full py-3 rounded-2xl bg-emerald-600 text-white font-black text-sm">
+          {t.save}
+        </button>
       </form>
     </div>
   );
