@@ -33,6 +33,8 @@ import {
   Volume2,
   Square,
   Pencil,
+  Fingerprint,
+  KeyRound,
 } from 'lucide-react';
 
 // ============================================================================
@@ -688,6 +690,156 @@ async function loadAppDataFromCloud() {
   }
 }
 
+// ============================================================================
+// STEP 2: OWNER 6-DIGIT PIN, BIOMETRICS & SECRET INVITE TOKEN HELPERS
+// ============================================================================
+async function verifyOwnerPinRemote(pin) {
+  const url = DRIVE_VAULTS.primaryWebAppUrl;
+  if (!url) return { ok: false, error: 'Missing Apps Script URL' };
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'verifyOwnerPin',
+        pin: String(pin || '').trim(),
+      }),
+    });
+    return await res.json();
+  } catch {
+    return { ok: false, error: 'Network error. Please try again.' };
+  }
+}
+
+async function setOwnerPinRemote(oldPin, newPin) {
+  const url = DRIVE_VAULTS.primaryWebAppUrl;
+  if (!url) return { ok: false, error: 'Missing Apps Script URL' };
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'setOwnerPin',
+        oldPin: String(oldPin || '').trim(),
+        newPin: String(newPin || '').trim(),
+      }),
+    });
+    return await res.json();
+  } catch {
+    return { ok: false, error: 'Network error. Please try again.' };
+  }
+}
+
+async function savePortalTokenRemote(ownerPin, token, role, entityId) {
+  const url = DRIVE_VAULTS.primaryWebAppUrl;
+  if (!url) return { ok: false };
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'savePortalToken',
+        ownerPin: String(ownerPin || '').trim(),
+        token,
+        role,
+        entityId,
+      }),
+    });
+    return await res.json();
+  } catch {
+    return { ok: false };
+  }
+}
+
+async function verifyPortalTokenRemote(token) {
+  const url = DRIVE_VAULTS.primaryWebAppUrl;
+  if (!url) return { ok: false };
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'verifyPortalToken',
+        token: String(token || '').trim(),
+      }),
+    });
+    return await res.json();
+  } catch {
+    return { ok: false };
+  }
+}
+
+function generateSecretToken() {
+  const bytes = new Uint8Array(16);
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  return 'tok_' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function isBiometricAvailable() {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.PublicKeyCredential) &&
+    Boolean(navigator.credentials)
+  );
+}
+
+async function registerDeviceBiometric() {
+  if (!isBiometricAvailable()) {
+    throw new Error('Fingerprint / Face ID is not supported on this browser.');
+  }
+  const challenge = new Uint8Array(32);
+  window.crypto.getRandomValues(challenge);
+  const userId = new Uint8Array(16);
+  window.crypto.getRandomValues(userId);
+  const cred = await navigator.credentials.create({
+    publicKey: {
+      challenge,
+      rp: { name: 'Crown Club Billing' },
+      user: {
+        id: userId,
+        name: 'owner@crownclub',
+        displayName: 'Owner (Admin)',
+      },
+      pubKeyCredParams: [
+        { type: 'public-key', alg: -7 },
+        { type: 'public-key', alg: -257 },
+      ],
+      authenticatorSelection: {
+        authenticatorAttachment: 'platform',
+        userVerification: 'required',
+      },
+      timeout: 60000,
+    },
+  });
+  if (!cred) throw new Error('Biometric registration cancelled.');
+  const rawId = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+  localStorage.setItem('ccb_bio_cred_id', rawId);
+  return true;
+}
+
+async function verifyDeviceBiometric() {
+  const saved = localStorage.getItem('ccb_bio_cred_id');
+  if (!saved || !isBiometricAvailable()) return false;
+  const challenge = new Uint8Array(32);
+  window.crypto.getRandomValues(challenge);
+  const rawId = Uint8Array.from(atob(saved), (c) => c.charCodeAt(0));
+  const assertion = await navigator.credentials.get({
+    publicKey: {
+      challenge,
+      allowCredentials: [{ type: 'public-key', id: rawId }],
+      userVerification: 'required',
+      timeout: 60000,
+    },
+  });
+  return Boolean(assertion);
+}
+
 function StatusPill({ status, t }) {
   const styles = {
     approved: 'bg-emerald-100 text-emerald-800 border-emerald-200',
@@ -710,55 +862,118 @@ export default function App() {
   const [lang, setLang] = useState('en');
   const t = UI_TEXT[lang] || UI_TEXT.en;
 
-  // Detect if opened via a shared portal link (?role=partner|employee|vendor&id=...)
-  const lockedPortalParams = useMemo(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const role = params.get('role');
-      const id = params.get('id');
-      if (role && id && ['partner', 'employee', 'vendor'].includes(role)) {
-        return { role, id };
-      }
-    } catch {
-      // ignore
-    }
-    return null;
-  }, []);
-
-  const isLockedPortalSession = !!lockedPortalParams;
-
-  const [activeRole, setActiveRole] = useState(() => {
-    if (lockedPortalParams) {
-      if (lockedPortalParams.role === 'vendor') return 'vendor';
-      return lockedPortalParams.id;
-    }
-    return 'admin';
-  });
+  // Core navigation & UI state
+  const [activeRole, setActiveRole] = useState('admin');
   const [adminTab, setAdminTab] = useState('home');
+  const [showLangMenu, setShowLangMenu] = useState(false);
+  const [showCharts, setShowCharts] = useState(true);
+  const [showHelpModal, setShowHelpModal] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [showInstallModal, setShowInstallModal] = useState(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
 
-  const [categories, setCategories] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('ccb_categories') || 'null') || INITIAL_CATEGORIES; } catch { return INITIAL_CATEGORIES; }
-  });
+  // Filters & search state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [newCategoryName, setNewCategoryName] = useState('');
+  const [selectedVendorName, setSelectedVendorName] = useState(null);
+
+  // Modals & targets
+  const [showAddBillModal, setShowAddBillModal] = useState(false);
+  const [showAddMoneyModal, setShowAddMoneyModal] = useState(false);
+  const [showAddBankModal, setShowAddBankModal] = useState(false);
+  const [showAddPartnerModal, setShowAddPartnerModal] = useState(false);
+  const [showAddEmployeeModal, setShowAddEmployeeModal] = useState(false);
+  const [showAddVendorModal, setShowAddVendorModal] = useState(false);
+  const [inspectBill, setInspectBill] = useState(null);
+  const [editTarget, setEditTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [shareModal, setShareModal] = useState(null);
+
+  // Core data state (persisted in localStorage & synced to Google Cloud)
+  const [categories, setCategories] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('ccb_categories') || 'null');
+      return Array.isArray(saved) && saved.length > 0 ? saved : INITIAL_CATEGORIES;
+    } catch {
+      return INITIAL_CATEGORIES;
+    }
+  });
   const [banks, setBanks] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('ccb_banks') || 'null') || INITIAL_BANKS; } catch { return INITIAL_BANKS; }
+    try {
+      const saved = JSON.parse(localStorage.getItem('ccb_banks') || 'null');
+      return Array.isArray(saved) ? saved : INITIAL_BANKS;
+    } catch {
+      return INITIAL_BANKS;
+    }
   });
   const [partners, setPartners] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('ccb_partners') || 'null') || INITIAL_PARTNERS; } catch { return INITIAL_PARTNERS; }
+    try {
+      const saved = JSON.parse(localStorage.getItem('ccb_partners') || 'null');
+      return Array.isArray(saved) ? saved : INITIAL_PARTNERS;
+    } catch {
+      return INITIAL_PARTNERS;
+    }
   });
   const [employees, setEmployees] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('ccb_employees') || 'null') || INITIAL_EMPLOYEES; } catch { return INITIAL_EMPLOYEES; }
+    try {
+      const saved = JSON.parse(localStorage.getItem('ccb_employees') || 'null');
+      return Array.isArray(saved) ? saved : INITIAL_EMPLOYEES;
+    } catch {
+      return INITIAL_EMPLOYEES;
+    }
   });
   const [vendors, setVendors] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('ccb_vendors') || 'null') || INITIAL_VENDORS; } catch { return INITIAL_VENDORS; }
+    try {
+      const saved = JSON.parse(localStorage.getItem('ccb_vendors') || 'null');
+      return Array.isArray(saved) ? saved : INITIAL_VENDORS;
+    } catch {
+      return INITIAL_VENDORS;
+    }
   });
   const [investments, setInvestments] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('ccb_investments') || 'null') || INITIAL_INVESTMENTS; } catch { return INITIAL_INVESTMENTS; }
+    try {
+      const saved = JSON.parse(localStorage.getItem('ccb_investments') || 'null');
+      return Array.isArray(saved) ? saved : INITIAL_INVESTMENTS;
+    } catch {
+      return INITIAL_INVESTMENTS;
+    }
   });
   const [bills, setBills] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('ccb_bills') || 'null') || INITIAL_BILLS; } catch { return INITIAL_BILLS; }
+    try {
+      const saved = JSON.parse(localStorage.getItem('ccb_bills') || 'null');
+      return Array.isArray(saved) ? saved : INITIAL_BILLS;
+    } catch {
+      return INITIAL_BILLS;
+    }
   });
 
+  const cloudLoadedRef = useRef(false);
+
+  // Load saved app data from Google Cloud on startup
+  useEffect(() => {
+    let cancelled = false;
+    loadAppDataFromCloud().then((res) => {
+      if (cancelled) return;
+      if (res && res.ok && res.data) {
+        const d = res.data;
+        if (Array.isArray(d.categories) && d.categories.length > 0) setCategories(d.categories);
+        if (Array.isArray(d.banks)) setBanks(d.banks);
+        if (Array.isArray(d.partners)) setPartners(d.partners);
+        if (Array.isArray(d.employees)) setEmployees(d.employees);
+        if (Array.isArray(d.vendors)) setVendors(d.vendors);
+        if (Array.isArray(d.investments)) setInvestments(d.investments);
+        if (Array.isArray(d.bills)) setBills(d.bills);
+      }
+      cloudLoadedRef.current = true;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Persist locally & push to Google Cloud whenever core data changes
   useEffect(() => {
     try {
       localStorage.setItem('ccb_categories', JSON.stringify(categories));
@@ -769,61 +984,9 @@ export default function App() {
       localStorage.setItem('ccb_investments', JSON.stringify(investments));
       localStorage.setItem('ccb_bills', JSON.stringify(bills));
     } catch {
-      // ignore storage quota errors
+      // ignore storage errors
     }
-  }, [categories, banks, partners, employees, vendors, investments, bills]);
-
-  // Cloud Sync: Load latest shared data on startup & auto-save changes to Google Cloud
-  const hasLoadedCloudRef = useRef(false);
-  const skipNextCloudSaveRef = useRef(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    loadAppDataFromCloud().then((res) => {
-      if (cancelled) return;
-      hasLoadedCloudRef.current = true;
-      if (res && res.ok && res.data) {
-        skipNextCloudSaveRef.current = true;
-        if (Array.isArray(res.data.categories)) setCategories(res.data.categories);
-        if (Array.isArray(res.data.banks)) setBanks(res.data.banks);
-        if (Array.isArray(res.data.partners)) setPartners(res.data.partners);
-        if (Array.isArray(res.data.employees)) setEmployees(res.data.employees);
-        if (Array.isArray(res.data.vendors)) setVendors(res.data.vendors);
-        if (Array.isArray(res.data.investments)) setInvestments(res.data.investments);
-        if (Array.isArray(res.data.bills)) setBills(res.data.bills);
-      } else if (res && res.ok && !res.data) {
-        // Cloud is empty! If THIS phone already has data, push it up automatically.
-        const hasLocalData =
-          banks.length > 0 ||
-          partners.length > 0 ||
-          employees.length > 0 ||
-          vendors.length > 0 ||
-          investments.length > 0 ||
-          bills.length > 0;
-        if (hasLocalData) {
-          saveAppDataToCloud({
-            categories,
-            banks,
-            partners,
-            employees,
-            vendors,
-            investments,
-            bills,
-          });
-        }
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!hasLoadedCloudRef.current) return;
-    if (skipNextCloudSaveRef.current) {
-      skipNextCloudSaveRef.current = false;
-      return;
-    }
+    if (!cloudLoadedRef.current) return;
     const timer = setTimeout(() => {
       saveAppDataToCloud({
         categories,
@@ -838,65 +1001,201 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [categories, banks, partners, employees, vendors, investments, bills]);
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
-  const [categoryFilter, setCategoryFilter] = useState('ALL');
-  const [showCharts, setShowCharts] = useState(true);
-
-  const [showAddBillModal, setShowAddBillModal] = useState(false);
-  const [showAddMoneyModal, setShowAddMoneyModal] = useState(false);
-  const [showAddBankModal, setShowAddBankModal] = useState(false);
-  const [showAddPartnerModal, setShowAddPartnerModal] = useState(false);
-  const [showAddEmployeeModal, setShowAddEmployeeModal] = useState(false);
-  const [showAddVendorModal, setShowAddVendorModal] = useState(false);
-  const [showHelpModal, setShowHelpModal] = useState(false);
-  const [showLangMenu, setShowLangMenu] = useState(false);
-  const [showInstallModal, setShowInstallModal] = useState(false);
-  const [isSpeaking, setIsSpeaking] = useState(false);
-  const [inspectBill, setInspectBill] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [shareModal, setShareModal] = useState(null);
-  const [selectedVendorName, setSelectedVendorName] = useState(null);
-  const [editTarget, setEditTarget] = useState(null);
-
-  // One-tap PWA Install Prompt (Android / Chrome)
-  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
-  const [showInstallTip, setShowInstallTip] = useState(() => {
-    try {
-      const isStandalone =
-        window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
-      if (isStandalone) return false;
-      return localStorage.getItem('ccb_install_tip_dismissed') !== '1';
-    } catch {
-      return false;
-    }
-  });
-
+  // PWA one-tap install listener
   useEffect(() => {
-    const handleBeforeInstallPrompt = (e) => {
+    const handler = (e) => {
       e.preventDefault();
       setDeferredInstallPrompt(e);
     };
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
   const handleOneTapInstall = async () => {
     if (!deferredInstallPrompt) return;
     deferredInstallPrompt.prompt();
-    const { outcome } = await deferredInstallPrompt.userChoice;
-    if (outcome === 'accepted') {
-      dismissInstallTip();
-    }
+    await deferredInstallPrompt.userChoice;
     setDeferredInstallPrompt(null);
+    setShowInstallModal(false);
   };
 
   const dismissInstallTip = () => {
-    setShowInstallTip(false);
     try {
-      localStorage.setItem('ccb_install_tip_dismissed', '1');
+      localStorage.setItem('ccb_install_dismissed', '1');
     } catch {
       // ignore
+    }
+  };
+
+  // Detect if opened via a secret token link (?token=tok_...) or legacy link (?role=...&id=...)
+  const urlTokenParam = useMemo(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('token') || null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const [resolvedTokenParams, setResolvedTokenParams] = useState(null);
+  const [tokenChecking, setTokenChecking] = useState(() => Boolean(urlTokenParam));
+  const [invalidTokenError, setInvalidTokenError] = useState(false);
+
+  useEffect(() => {
+    if (!urlTokenParam) return;
+    let cancelled = false;
+    setTokenChecking(true);
+    verifyPortalTokenRemote(urlTokenParam).then((res) => {
+      if (cancelled) return;
+      setTokenChecking(false);
+      if (res && res.ok && res.role && res.entityId) {
+        setResolvedTokenParams({ role: res.role, id: res.entityId });
+        if (res.role === 'vendor') setActiveRole('vendor');
+        else setActiveRole(res.entityId);
+      } else {
+        setInvalidTokenError(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [urlTokenParam]);
+
+  // Detect if opened via a shared portal link (?role=partner|employee|vendor&id=...)
+  const lockedPortalParams = useMemo(() => {
+    if (resolvedTokenParams) return resolvedTokenParams;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const role = params.get('role');
+      const id = params.get('id');
+      if (role && id && ['partner', 'employee', 'vendor'].includes(role)) {
+        return { role, id };
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  }, [resolvedTokenParams]);
+
+  const isLockedPortalSession = Boolean(lockedPortalParams || urlTokenParam);
+
+  // Owner 6-Digit PIN & Biometric Lock State
+  const [ownerUnlocked, setOwnerUnlocked] = useState(() => {
+    try {
+      return sessionStorage.getItem('ccb_owner_unlocked') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [sessionOwnerPin, setSessionOwnerPin] = useState(() => {
+    try {
+      return sessionStorage.getItem('ccb_owner_pin') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState('');
+  const [pinLoading, setPinLoading] = useState(false);
+  const [bioRegistered, setBioRegistered] = useState(() => {
+    try {
+      return Boolean(localStorage.getItem('ccb_bio_cred_id'));
+    } catch {
+      return false;
+    }
+  });
+  const [showSecurityModal, setShowSecurityModal] = useState(false);
+  const [oldPinInput, setOldPinInput] = useState('');
+  const [newPinInput, setNewPinInput] = useState('');
+  const [pinChangeMsg, setPinChangeMsg] = useState('');
+  const [portalTokens, setPortalTokens] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('ccb_portal_tokens') || '{}');
+    } catch {
+      return {};
+    }
+  });
+
+  const handleUnlockWithPin = async (e) => {
+    if (e) e.preventDefault();
+    const clean = pinInput.trim();
+    if (!/^\d{6}$/.test(clean)) {
+      setPinError('Please enter your 6-digit Owner PIN.');
+      return;
+    }
+    setPinLoading(true);
+    setPinError('');
+    const res = await verifyOwnerPinRemote(clean);
+    setPinLoading(false);
+    if (res && res.ok) {
+      setOwnerUnlocked(true);
+      setSessionOwnerPin(clean);
+      setPinInput('');
+      try {
+        sessionStorage.setItem('ccb_owner_unlocked', '1');
+        sessionStorage.setItem('ccb_owner_pin', clean);
+      } catch {
+        // ignore
+      }
+    } else {
+      setPinError(res?.error || 'Incorrect 6-digit Owner PIN.');
+    }
+  };
+
+  const handleUnlockWithBiometric = async () => {
+    try {
+      setPinError('');
+      const ok = await verifyDeviceBiometric();
+      if (ok) {
+        setOwnerUnlocked(true);
+        try {
+          sessionStorage.setItem('ccb_owner_unlocked', '1');
+        } catch {
+          // ignore
+        }
+      }
+    } catch {
+      setPinError('Fingerprint / Face ID cancelled. Use your 6-digit PIN.');
+    }
+  };
+
+  const handleEnableBiometric = async () => {
+    try {
+      await registerDeviceBiometric();
+      setBioRegistered(true);
+      showToast('Fingerprint / Face ID enabled! ✓');
+    } catch (err) {
+      showToast(err?.message || 'Could not enable biometrics on this device.');
+    }
+  };
+
+  const handleLockOwnerPortal = () => {
+    setOwnerUnlocked(false);
+    setShowSecurityModal(false);
+    try {
+      sessionStorage.removeItem('ccb_owner_unlocked');
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleChangeOwnerPin = async (e) => {
+    e.preventDefault();
+    setPinChangeMsg('');
+    const res = await setOwnerPinRemote(oldPinInput, newPinInput);
+    if (res && res.ok) {
+      setSessionOwnerPin(newPinInput.trim());
+      try {
+        sessionStorage.setItem('ccb_owner_pin', newPinInput.trim());
+      } catch {
+        // ignore
+      }
+      setOldPinInput('');
+      setNewPinInput('');
+      setPinChangeMsg('PIN updated successfully!');
+      showToast('Owner PIN updated! ✓');
+    } else {
+      setPinChangeMsg(res?.error || 'Could not update PIN.');
     }
   };
 
@@ -1322,13 +1621,28 @@ export default function App() {
   };
 
   const buildPortalLink = (role, id) => {
+    const key = `${role}:${id}`;
+    let token = portalTokens[key];
+    if (!token) {
+      token = generateSecretToken();
+      const next = { ...portalTokens, [key]: token };
+      setPortalTokens(next);
+      try {
+        localStorage.setItem('ccb_portal_tokens', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+    }
+    if (sessionOwnerPin) {
+      savePortalTokenRemote(sessionOwnerPin, token, role, id);
+    }
     try {
       const url = new URL(window.location.href);
-      url.searchParams.set('role', role);
-      url.searchParams.set('id', id);
+      url.search = '';
+      url.searchParams.set('token', token);
       return url.toString();
     } catch {
-      return `?role=${role}&id=${id}`;
+      return `?token=${token}`;
     }
   };
 
@@ -1375,6 +1689,76 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 pb-16">
+      {/* Checking Secret Token Overlay */}
+      {tokenChecking && (
+        <div className="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-3 shadow-2xl">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center">
+              <ShieldCheck className="w-7 h-7 animate-pulse" />
+            </div>
+            <h2 className="text-lg font-black">Verifying Secure Link...</h2>
+            <p className="text-xs text-slate-600">Checking your invite token with Google Cloud.</p>
+          </div>
+        </div>
+      )}
+
+      {/* Invalid / Tampered Secret Token Overlay */}
+      {invalidTokenError && (
+        <div className="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-3 shadow-2xl">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center">
+              <Ban className="w-7 h-7" />
+            </div>
+            <h2 className="text-lg font-black">Invalid or Expired Link</h2>
+            <p className="text-xs text-slate-600">This link is not valid or has been revoked. Please ask the Owner for a fresh link.</p>
+          </div>
+        </div>
+      )}
+
+      {/* Owner 6-Digit PIN + Biometric Lock Screen */}
+      {!isLockedPortalSession && !ownerUnlocked && (
+        <div className="fixed inset-0 z-50 bg-slate-950/95 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl text-center">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg">
+              <Lock className="w-7 h-7" />
+            </div>
+            <div>
+              <h2 className="text-lg font-black text-slate-900">Owner Portal Locked</h2>
+              <p className="text-xs text-slate-500 font-semibold mt-0.5">Enter your 6-digit Owner PIN to unlock</p>
+            </div>
+            <form onSubmit={handleUnlockWithPin} className="space-y-3">
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="••••••"
+                className="w-full text-center tracking-[0.5em] text-2xl font-black rounded-2xl border-2 border-slate-300 focus:border-indigo-600 outline-none py-3"
+              />
+              {pinError && <div className="text-xs font-bold text-rose-600">{pinError}</div>}
+              <button
+                type="submit"
+                disabled={pinLoading}
+                className="w-full py-3 rounded-2xl bg-indigo-600 text-white font-black text-sm hover:bg-indigo-700 transition"
+              >
+                {pinLoading ? 'Checking PIN...' : 'Unlock Owner Portal'}
+              </button>
+            </form>
+            {bioRegistered && isBiometricAvailable() && (
+              <button
+                type="button"
+                onClick={handleUnlockWithBiometric}
+                className="w-full py-3 rounded-2xl bg-emerald-50 text-emerald-800 border border-emerald-200 font-black text-xs flex items-center justify-center gap-2 hover:bg-emerald-100 transition"
+              >
+                <Fingerprint className="w-5 h-5" />
+                Unlock with Fingerprint / Face ID
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Deactivated Link Overlay */}
       {deactivatedLinkInfo && (
         <div className="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-4">
@@ -1487,63 +1871,17 @@ export default function App() {
               <HelpCircle className="w-4 h-4" />
             </button>
 
-            {/* Locked Badge for Shared Links vs Role Switcher Buttons for Admin */}
-            {isLockedPortalSession ? (
-              <div className="px-3 py-1.5 rounded-xl text-xs font-extrabold border bg-slate-900 text-white border-slate-900 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-emerald-400" />
-                {lockedPortalParams?.role === 'partner'
-                  ? t.partnerPortal
-                  : lockedPortalParams?.role === 'employee'
-                  ? t.employeePortal
-                  : t.vendorPortal}
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setActiveRole('admin')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
-                    activeRole === 'admin'
-                      ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
-                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                  }`}
-                >
-                  {t.ownerRole}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveRole(partners[0]?.id || 'partner_portal')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
-                    activeRole === 'partner_portal' || activePartner
-                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                      : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100'
-                  }`}
-                >
-                  {t.partnerPortal}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveRole(employees[0]?.id || 'employee_portal')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
-                    activeRole === 'employee_portal' || activeEmployee
-                      ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-sm'
-                      : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
-                  }`}
-                >
-                  {t.employeePortal}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveRole('vendor')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
-                    activeRole === 'vendor'
-                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                  }`}
-                >
-                  {t.vendorPortal}
-                </button>
-              </div>
+            {/* Owner Security Button (Fingerprint / Change PIN / Lock) */}
+            {!isLockedPortalSession && (
+              <button
+                type="button"
+                onClick={() => setShowSecurityModal(true)}
+                className="p-2 rounded-xl bg-slate-900 text-white border border-slate-900 hover:bg-slate-800 transition"
+                title="Owner Security (PIN & Biometrics)"
+                aria-label="Owner Security"
+              >
+                <KeyRound className="w-4 h-4" />
+              </button>
             )}
           </div>
         </div>
@@ -2380,6 +2718,69 @@ export default function App() {
       </main>
 
       {/* Modals */}
+      {showSecurityModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-center">
+              <h3 className="text-base font-black flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-indigo-600" />
+                Owner Security
+              </h3>
+              <button type="button" onClick={() => setShowSecurityModal(false)} className="p-1.5 rounded-lg bg-slate-100">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-2">
+              {isBiometricAvailable() && (
+                <button
+                  type="button"
+                  onClick={handleEnableBiometric}
+                  className="w-full py-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-black flex items-center justify-center gap-2"
+                >
+                  <Fingerprint className="w-4 h-4" />
+                  {bioRegistered ? 'Re-register Fingerprint / Face ID' : 'Enable Fingerprint / Face ID'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleLockOwnerPortal}
+                className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-black flex items-center justify-center gap-2"
+              >
+                <Lock className="w-4 h-4" />
+                Lock Owner Portal Now
+              </button>
+            </div>
+            <form onSubmit={handleChangeOwnerPin} className="pt-3 border-t border-slate-200 space-y-2.5">
+              <div className="text-xs font-black text-slate-800">Change 6-Digit Owner PIN</div>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={oldPinInput}
+                onChange={(e) => setOldPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Current 6-digit PIN"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+              />
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={newPinInput}
+                onChange={(e) => setNewPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="New 6-digit PIN"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+              />
+              {pinChangeMsg && <div className="text-[11px] font-bold text-indigo-700">{pinChangeMsg}</div>}
+              <button type="submit" className="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black">
+                Update PIN
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
       {showInstallModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
