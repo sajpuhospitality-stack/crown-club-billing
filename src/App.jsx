@@ -1936,20 +1936,41 @@ export default function App() {
 
         {/* ==================== EMPLOYEE VIEW ==================== */}
         {activeEmployee && (
-          <div className="bg-white rounded-3xl border border-slate-200 p-5 flex flex-wrap justify-between items-center gap-3">
-            <div>
-              <div className="text-xs font-extrabold text-amber-700 uppercase">{t.employeePortal}</div>
-              <h2 className="text-xl font-black">{activeEmployee.name}</h2>
-              <p className="text-xs text-slate-500">{activeEmployee.role}</p>
+          <div className="space-y-4">
+            {/* Admin-only Employee Switcher to preview any employee's view */}
+            {!isLockedPortalSession && employees.length > 1 && (
+              <div className="flex flex-wrap items-center gap-2">
+                {employees.map((e) => (
+                  <button
+                    key={e.id}
+                    type="button"
+                    onClick={() => setActiveRole(e.id)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                      activeEmployee.id === e.id
+                        ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-amber-50'
+                    }`}
+                  >
+                    {e.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="bg-white rounded-3xl border border-slate-200 p-5 flex flex-wrap justify-between items-center gap-3">
+              <div>
+                <div className="text-xs font-extrabold text-amber-700 uppercase">{t.employeePortal}</div>
+                <h2 className="text-xl font-black">{activeEmployee.name}</h2>
+                <p className="text-xs text-slate-500">{activeEmployee.role}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddBillModal(true)}
+                className="px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-sm font-black flex items-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" />
+                {t.addNewBillBtn}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowAddBillModal(true)}
-              className="px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-sm font-black flex items-center gap-1.5"
-            >
-              <Plus className="w-4 h-4" />
-              {t.addNewBillBtn}
-            </button>
           </div>
         )}
 
