@@ -29,6 +29,9 @@ import {
   RotateCcw,
   Smartphone,
   Download,
+  HelpCircle,
+  Volume2,
+  Square,
 } from 'lucide-react';
 
 // ============================================================================
@@ -180,6 +183,34 @@ const UI_TEXT = {
     installAndroid: 'Android (Chrome): Tap the ⋮ menu (top right) → "Install and create shortcut" or "Add to Home screen".',
     installIos: 'iPhone (Safari): Tap the Share icon (bottom) → "Add to Home Screen".',
     installGotIt: "Got it, don't show again",
+    helpTitle: 'Quick Guide',
+    helpClose: 'Got It',
+    listenGuide: 'Listen (Voice)',
+    stopVoice: 'Stop',
+    helpAdminSteps: [
+      'Tap "Add New Bill" or "Add Money Put In" to record expenses and funds.',
+      'Open "Manage" on any bill to Approve/Reject it, enter the UTR #, and snap the payment receipt.',
+      'Go to Partner Access, Employees, or Vendors & Links to copy device-locked links for WhatsApp.',
+      'Use "Deactivate Link" or "Reset Device Lock" anytime to control phone access in real time.',
+    ],
+    helpPartnerSteps: [
+      'Tap "Add New Bill" to submit a bill with a camera photo or PDF.',
+      'Submitted bills stay Pending until the Owner approves them.',
+      'Total Money Put In and Total Approved Spent appear only if unlocked by the Owner.',
+      'Your portal link is locked to this phone and cannot be forwarded to another device.',
+    ],
+    helpEmployeeSteps: [
+      'Tap "Add New Bill" to upload a bill photo or PDF from the site.',
+      'Enter the Vendor/Shop name, category, and total amount before saving.',
+      'Every bill goes directly to the Owner for approval and saves to Google Drive.',
+      'Your portal link is locked to this phone and cannot be forwarded to another device.',
+    ],
+    helpVendorSteps: [
+      'Select your registered name (or type your shop/company name) and enter the Invoice #.',
+      'Attach your bill using "Take Photo (Camera)" or "Gallery / PDF", then tap "Submit Bill to Owner".',
+      'Use "Check Bill Status" with your Invoice # anytime to see if it is Approved and Paid.',
+      'Your portal link is locked to this phone and cannot be forwarded to another device.',
+    ],
   },
   hi: {
     appTitle: 'Crown Club Billing (क्राउन क्लब बिलिंग)',
@@ -300,6 +331,34 @@ const UI_TEXT = {
     installAndroid: 'Android (Chrome): ऊपर दाईं ओर ⋮ मेनू दबाएं → "Install and create shortcut" या "Add to Home screen"।',
     installIos: 'iPhone (Safari): नीचे Share आइकन दबाएं → "Add to Home Screen"।',
     installGotIt: 'समझ गया, दोबारा न दिखाएं',
+    helpTitle: 'त्वरित गाइड (Help)',
+    helpClose: 'समझ गया',
+    listenGuide: 'सुनें (आवाज़)',
+    stopVoice: 'रोकें',
+    helpAdminSteps: [
+      'खर्च और फंड दर्ज करने के लिए "नया बिल जोड़ें" या "नया पैसा जोड़ें" पर टैप करें।',
+      'किसी भी बिल को मंजूर/रद्द करने, UTR # डालने और रसीद की फोटो लगाने के लिए "प्रबंधित करें" खोलें।',
+      'व्हाट्सएप पर डिवाइस-लॉक लिंक भेजने के लिए पार्टनर, कर्मचारी या वेंडर टैब में जाएं।',
+      'किसी भी समय फोन एक्सेस कंट्रोल करने के लिए "लिंक बंद करें" या "डिवाइस लॉक रीसेट करें" का उपयोग करें।',
+    ],
+    helpPartnerSteps: [
+      'कैमरे की फोटो या PDF के साथ बिल भेजने के लिए "नया बिल जोड़ें" पर टैप करें।',
+      'मालिक की मंजूरी मिलने तक बिल "बाकी (Pending)" स्थिति में रहता है।',
+      'कुल पैसा और कुल खर्च केवल तभी दिखते हैं जब मालिक उन्हें अनलॉक करते हैं।',
+      'आपका पोर्टल लिंक इस फोन पर लॉक है और किसी दूसरे फोन पर नहीं चलेगा।',
+    ],
+    helpEmployeeSteps: [
+      'साइट से बिल की फोटो या PDF अपलोड करने के लिए "नया बिल जोड़ें" पर टैप करें।',
+      'सेव करने से पहले दुकान का नाम, कैटेगरी और कुल राशि दर्ज करें।',
+      'हर बिल मंजूरी के लिए सीधे मालिक के पास जाता है और गूगल ड्राइव में सेव होता है।',
+      'आपका पोर्टल लिंक इस फोन पर लॉक है और किसी दूसरे फोन पर नहीं चलेगा।',
+    ],
+    helpVendorSteps: [
+      'अपना पंजीकृत नाम चुनें (या दुकान का नाम लिखें) और इनवॉइस # डालें।',
+      '"कैमरे से फोटो लें" या "गैलरी / PDF" से बिल जोड़कर "मालिक को बिल भेजें" पर टैप करें।',
+      'बिल मंजूर हुआ या भुगतान हुआ, यह देखने के लिए "बिल की स्थिति देखें" में इनवॉइस # डालें।',
+      'आपका पोर्टल लिंक इस फोन पर लॉक है और किसी दूसरे फोन पर नहीं चलेगा।',
+    ],
   },
   pa: {
     appTitle: 'Crown Club Billing (ਕਰਾਊਨ ਕਲੱਬ ਬਿਲਿੰਗ)',
@@ -420,6 +479,34 @@ const UI_TEXT = {
     installAndroid: 'Android (Chrome): ਉੱਪਰ ਸੱਜੇ ਪਾਸੇ ⋮ ਮੀਨੂ ਦਬਾਓ → "Install and create shortcut" ਜਾਂ "Add to Home screen"।',
     installIos: 'iPhone (Safari): ਹੇਠਾਂ Share ਆਈਕਨ ਦਬਾਓ → "Add to Home Screen"।',
     installGotIt: 'ਸਮਝ ਗਿਆ, ਦੁਬਾਰਾ ਨਾ ਦਿਖਾਓ',
+    helpTitle: 'ਤੁਰੰਤ ਗਾਈਡ (Help)',
+    helpClose: 'ਸਮਝ ਗਿਆ',
+    listenGuide: 'ਸੁਣੋ (ਆਵਾਜ਼)',
+    stopVoice: 'ਰੋਕੋ',
+    helpAdminSteps: [
+      'ਖਰਚ ਅਤੇ ਫੰਡ ਦਰਜ ਕਰਨ ਲਈ "ਨਵਾਂ ਬਿੱਲ ਜੋੜੋ" ਜਾਂ "ਨਵਾਂ ਪੈਸਾ ਜੋੜੋ" ਤੇ ਟੈਪ ਕਰੋ।',
+      'ਕਿਸੇ ਵੀ ਬਿੱਲ ਨੂੰ ਮਨਜ਼ੂਰ/ਰੱਦ ਕਰਨ, UTR # ਪਾਉਣ ਅਤੇ ਰਸੀਦ ਦੀ ਫੋਟੋ ਲਗਾਉਣ ਲਈ "ਪ੍ਰਬੰਧਨ ਕਰੋ" ਖੋਲ੍ਹੋ।',
+      'ਵਟਸਐਪ ਤੇ ਡਿਵਾਈਸ-ਲਾਕ ਲਿੰਕ ਭੇਜਣ ਲਈ ਪਾਰਟਨਰ, ਕਰਮਚਾਰੀ ਜਾਂ ਵੇਂਡਰ ਟੈਬ ਵਿੱਚ ਜਾਓ।',
+      'ਕਿਸੇ ਵੀ ਸਮੇਂ ਫੋਨ ਐਕਸੈਸ ਕੰਟਰੋਲ ਕਰਨ ਲਈ "ਲਿੰਕ ਬੰਦ ਕਰੋ" ਜਾਂ "ਡਿਵਾਈਸ ਲਾਕ ਰੀਸੈਟ ਕਰੋ" ਵਰਤੋ।',
+    ],
+    helpPartnerSteps: [
+      'ਕੈਮਰੇ ਦੀ ਫੋਟੋ ਜਾਂ PDF ਨਾਲ ਬਿੱਲ ਭੇਜਣ ਲਈ "ਨਵਾਂ ਬਿੱਲ ਜੋੜੋ" ਤੇ ਟੈਪ ਕਰੋ।',
+      'ਮਾਲਕ ਦੀ ਮਨਜ਼ੂਰੀ ਮਿਲਣ ਤੱਕ ਬਿੱਲ "ਬਾਕੀ (Pending)" ਸਥਿਤੀ ਵਿੱਚ ਰਹਿੰਦਾ ਹੈ।',
+      'ਕੁੱਲ ਪੈਸਾ ਅਤੇ ਕੁੱਲ ਖਰਚ ਸਿਰਫ਼ ਤਦ ਹੀ ਦਿਖਦੇ ਹਨ ਜਦੋਂ ਮਾਲਕ ਉਨ੍ਹਾਂ ਨੂੰ ਅਨਲਾਕ ਕਰਦੇ ਹਨ।',
+      'ਤੁਹਾਡਾ ਪੋਰਟਲ ਲਿੰਕ ਇਸ ਫੋਨ ਤੇ ਲਾਕ ਹੈ ਅਤੇ ਕਿਸੇ ਹੋਰ ਫੋਨ ਤੇ ਨਹੀਂ ਚੱਲੇਗਾ।',
+    ],
+    helpEmployeeSteps: [
+      'ਸਾਈਟ ਤੋਂ ਬਿੱਲ ਦੀ ਫੋਟੋ ਜਾਂ PDF ਅਪਲੋਡ ਕਰਨ ਲਈ "ਨਵਾਂ ਬਿੱਲ ਜੋੜੋ" ਤੇ ਟੈਪ ਕਰੋ।',
+      'ਸੇਵ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਦੁਕਾਨ ਦਾ ਨਾਮ, ਕੈਟਾਗਰੀ ਅਤੇ ਕੁੱਲ ਰਕਮ ਦਰਜ ਕਰੋ।',
+      'ਹਰ ਬਿੱਲ ਮਨਜ਼ੂਰੀ ਲਈ ਸਿੱਧਾ ਮਾਲਕ ਕੋਲ ਜਾਂਦਾ ਹੈ ਅਤੇ ਗੂਗਲ ਡਰਾਈਵ ਵਿੱਚ ਸੇਵ ਹੁੰਦਾ ਹੈ।',
+      'ਤੁਹਾਡਾ ਪੋਰਟਲ ਲਿੰਕ ਇਸ ਫੋਨ ਤੇ ਲਾਕ ਹੈ ਅਤੇ ਕਿਸੇ ਹੋਰ ਫੋਨ ਤੇ ਨਹੀਂ ਚੱਲੇਗਾ।',
+    ],
+    helpVendorSteps: [
+      'ਆਪਣਾ ਰਜਿਸਟਰਡ ਨਾਮ ਚੁਣੋ (ਜਾਂ ਦੁਕਾਨ ਦਾ ਨਾਮ ਲਿਖੋ) ਅਤੇ ਇਨਵੌਇਸ # ਪਾਓ।',
+      '"ਕੈਮਰੇ ਨਾਲ ਫੋਟੋ ਲਓ" ਜਾਂ "ਗੈਲਰੀ / PDF" ਨਾਲ ਬਿੱਲ ਜੋੜ ਕੇ "ਮਾਲਕ ਨੂੰ ਬਿੱਲ ਭੇਜੋ" ਤੇ ਟੈਪ ਕਰੋ।',
+      'ਬਿੱਲ ਮਨਜ਼ੂਰ ਹੋਇਆ ਜਾਂ ਭੁਗਤਾਨ ਹੋਇਆ, ਇਹ ਦੇਖਣ ਲਈ "ਬਿੱਲ ਦੀ ਸਥਿਤੀ ਦੇਖੋ" ਵਿੱਚ ਇਨਵੌਇਸ # ਪਾਓ।',
+      'ਤੁਹਾਡਾ ਪੋਰਟਲ ਲਿੰਕ ਇਸ ਫੋਨ ਤੇ ਲਾਕ ਹੈ ਅਤੇ ਕਿਸੇ ਹੋਰ ਫੋਨ ਤੇ ਨਹੀਂ ਚੱਲੇਗਾ।',
+    ],
   },
 };
 
@@ -661,6 +748,10 @@ export default function App() {
   const [showAddPartnerModal, setShowAddPartnerModal] = useState(false);
   const [showAddEmployeeModal, setShowAddEmployeeModal] = useState(false);
   const [showAddVendorModal, setShowAddVendorModal] = useState(false);
+  const [showHelpModal, setShowHelpModal] = useState(false);
+  const [showLangMenu, setShowLangMenu] = useState(false);
+  const [showInstallModal, setShowInstallModal] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
   const [inspectBill, setInspectBill] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [shareModal, setShareModal] = useState(null);
@@ -843,6 +934,62 @@ export default function App() {
           role: 'Staff',
         }
       : null);
+
+  // Determine which portal tutorial to show when the user taps the `?` icon
+  const currentHelpContent = useMemo(() => {
+    if (activeRole === 'vendor' || lockedPortalParams?.role === 'vendor') {
+      return { title: t.vendorPortal, steps: t.helpVendorSteps };
+    }
+    if (activePartner || activeRole === 'partner_portal' || lockedPortalParams?.role === 'partner') {
+      return { title: t.partnerPortal, steps: t.helpPartnerSteps };
+    }
+    if (activeEmployee || activeRole === 'employee_portal' || lockedPortalParams?.role === 'employee') {
+      return { title: t.employeePortal, steps: t.helpEmployeeSteps };
+    }
+    return { title: t.ownerRole, steps: t.helpAdminSteps };
+  }, [activeRole, activePartner, activeEmployee, lockedPortalParams, t]);
+
+  const stopSpeaking = () => {
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    } catch {
+      // ignore
+    }
+    setIsSpeaking(false);
+  };
+
+  const handleToggleSpeakHelp = () => {
+    try {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        showToast('Voice guide is not supported on this browser.');
+        return;
+      }
+      if (isSpeaking) {
+        stopSpeaking();
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const text = `${currentHelpContent.title}. ${currentHelpContent.steps.join('. ')}`;
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = lang === 'hi' ? 'hi-IN' : lang === 'pa' ? 'pa-IN' : 'en-IN';
+      utterance.rate = 0.92;
+      utterance.onend = () => setIsSpeaking(false);
+      utterance.onerror = () => setIsSpeaking(false);
+      setIsSpeaking(true);
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      setIsSpeaking(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!showHelpModal) {
+      stopSpeaking();
+    }
+    return () => stopSpeaking();
+  }, [showHelpModal, lang]);
 
   // CRUD Handlers
   const ensureCategorySaved = (cat) => {
@@ -1060,31 +1207,75 @@ export default function App() {
             </div>
             <div>
               <h1 className="text-sm sm:text-base font-black leading-tight">{t.appTitle}</h1>
-              <p className="text-[11px] text-slate-500 font-semibold">{t.appSubtitle}</p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Language Switcher */}
-            <div className="flex items-center bg-slate-100 rounded-xl p-1 gap-0.5">
-              <Globe className="w-3.5 h-3.5 text-slate-500 mx-1" />
-              {[
-                { code: 'en', label: 'EN' },
-                { code: 'hi', label: 'हिंदी' },
-                { code: 'pa', label: 'ਪੰਜਾਬੀ' },
-              ].map((l) => (
-                <button
-                  key={l.code}
-                  type="button"
-                  onClick={() => setLang(l.code)}
-                  className={`px-2 py-1 rounded-lg text-[11px] font-black transition ${
-                    lang === l.code ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {l.label}
-                </button>
-              ))}
+            {/* Compact Language Icon Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowLangMenu((v) => !v)}
+                className="p-2 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition"
+                title="Language"
+                aria-label="Language"
+              >
+                <Globe className="w-4 h-4" />
+              </button>
+              {showLangMenu && (
+                <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-32 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-50 space-y-1">
+                  {[
+                    { code: 'en', label: 'English' },
+                    { code: 'hi', label: 'हिंदी' },
+                    { code: 'pa', label: 'ਪੰਜਾਬੀ' },
+                  ].map((l) => (
+                    <button
+                      key={l.code}
+                      type="button"
+                      onClick={() => {
+                        setLang(l.code);
+                        setShowLangMenu(false);
+                      }}
+                      className={`w-full text-left px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${
+                        lang === l.code
+                          ? 'bg-indigo-600 text-white'
+                          : 'text-slate-700 hover:bg-slate-100'
+                      }`}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
+
+            {/* Small Install App / Home Screen Icon Button */}
+            <button
+              type="button"
+              onClick={() => {
+                if (deferredInstallPrompt) {
+                  handleOneTapInstall();
+                } else {
+                  setShowInstallModal(true);
+                }
+              }}
+              className="p-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition"
+              title={t.installTipTitle}
+              aria-label={t.installTipTitle}
+            >
+              <Smartphone className="w-4 h-4" />
+            </button>
+
+            {/* Small Portal Tutorial (?) Button on every page */}
+            <button
+              type="button"
+              onClick={() => setShowHelpModal(true)}
+              className="p-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition"
+              title={t.helpTitle}
+              aria-label={t.helpTitle}
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
 
             {/* Locked Badge for Shared Links vs Role Switcher Buttons for Admin */}
             {isLockedPortalSession ? (
@@ -1149,55 +1340,6 @@ export default function App() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 py-5 space-y-5">
-        {/* First-Visit Add to Home Screen Suggestion Box (with One-Tap Install Button) */}
-        {showInstallTip && (
-          <div className="bg-indigo-50 border border-indigo-200 rounded-3xl p-4 shadow-sm flex items-start gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-              <Smartphone className="w-5 h-5" />
-            </div>
-            <div className="flex-1 space-y-2">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-black text-indigo-950">{t.installTipTitle}</h3>
-                  <p className="text-[11px] font-semibold text-indigo-800/80">{t.installTipSubtitle}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={dismissInstallTip}
-                  className="p-1 rounded-lg text-indigo-700 hover:bg-indigo-100"
-                  aria-label="Close"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {deferredInstallPrompt ? (
-                <button
-                  type="button"
-                  onClick={handleOneTapInstall}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center gap-1.5 shadow-sm"
-                >
-                  <Download className="w-4 h-4" />
-                  {t.installBtn}
-                </button>
-              ) : (
-                <div className="text-[11px] font-bold text-slate-700 space-y-1">
-                  <div>• {t.installAndroid}</div>
-                  <div>• {t.installIos}</div>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={dismissInstallTip}
-                className="px-3 py-1.5 rounded-xl bg-indigo-600/10 text-indigo-900 border border-indigo-200 text-[11px] font-black"
-              >
-                {t.installGotIt}
-              </button>
-            </div>
-          </div>
-        )}
-
         {/* ==================== ADMIN VIEW ==================== */}
         {!isLockedPortalSession && activeRole === 'admin' && (
           <div className="space-y-5">
@@ -1789,6 +1931,112 @@ export default function App() {
       </main>
 
       {/* Modals */}
+      {showInstallModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-start gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                  <Smartphone className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black leading-tight text-indigo-950">{t.installTipTitle}</h3>
+                  <p className="text-[11px] font-semibold text-indigo-800/80">{t.installTipSubtitle}</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setShowInstallModal(false)} className="p-1.5 rounded-lg bg-slate-100">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {deferredInstallPrompt ? (
+              <button
+                type="button"
+                onClick={handleOneTapInstall}
+                className="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black flex items-center justify-center gap-2"
+              >
+                <Download className="w-4 h-4" />
+                {t.installBtn}
+              </button>
+            ) : (
+              <div className="space-y-2 text-xs text-slate-700 font-semibold">
+                <p>• {t.installAndroid}</p>
+                <p>• {t.installIos}</p>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                dismissInstallTip();
+                setShowInstallModal(false);
+              }}
+              className="w-full py-2.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-extrabold"
+            >
+              {t.installGotIt}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showHelpModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex justify-between items-start gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                  <HelpCircle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black leading-tight text-slate-900">{t.helpTitle}</h3>
+                  <p className="text-[11px] font-bold text-indigo-700">{currentHelpContent.title}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  stopSpeaking();
+                  setShowHelpModal(false);
+                }}
+                className="p-1.5 rounded-lg bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={handleToggleSpeakHelp}
+              className={`w-full py-2.5 px-4 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition ${
+                isSpeaking
+                  ? 'bg-rose-600 text-white'
+                  : 'bg-emerald-600 text-white hover:bg-emerald-700'
+              }`}
+            >
+              {isSpeaking ? <Square className="w-4 h-4 fill-current" /> : <Volume2 className="w-4 h-4" />}
+              {isSpeaking ? t.stopVoice : t.listenGuide}
+            </button>
+            <ol className="space-y-2.5">
+              {currentHelpContent.steps.map((step, i) => (
+                <li key={i} className="flex items-start gap-2.5 text-xs font-semibold text-slate-700">
+                  <span className="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5">
+                    {i + 1}
+                  </span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
+            <button
+              type="button"
+              onClick={() => {
+                stopSpeaking();
+                setShowHelpModal(false);
+              }}
+              className="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black"
+            >
+              {t.helpClose}
+            </button>
+          </div>
+        </div>
+      )}
+
       {shareModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
