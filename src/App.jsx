@@ -882,6 +882,17 @@ export default function App() {
   const [newCategoryName, setNewCategoryName] = useState('');
   const [selectedVendorName, setSelectedVendorName] = useState(null);
 
+  // Custom employee roles state
+  const [employeeRoles, setEmployeeRoles] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('ccb_employee_roles') || 'null');
+      return Array.isArray(saved) && saved.length > 0 ? saved : ['Staff', 'Manager', 'Accountant'];
+    } catch {
+      return ['Staff', 'Manager', 'Accountant'];
+    }
+  });
+  const [newRoleName, setNewRoleName] = useState('');
+
   // Modals & targets
   const [showAddBillModal, setShowAddBillModal] = useState(false);
   const [showAddMoneyModal, setShowAddMoneyModal] = useState(false);
@@ -1424,7 +1435,7 @@ export default function App() {
     setNewCategoryName('');
   };
 
-   const handleAddBill = (billData) => {
+  const handleAddBill = (billData) => {
     ensureCategorySaved(billData.category);
     const newBill = {
       id: 'bill-' + Date.now(),
@@ -1539,24 +1550,58 @@ export default function App() {
     setShowAddPartnerModal(false);
   };
 
-    const handleAddEmployee = ({ name, role }) => {
+  const handleAddEmployee = ({ name, role }) => {
+    const cleanRole = (role || 'Staff').trim();
+    if (cleanRole && !employeeRoles.includes(cleanRole)) {
+      const nextRoles = [...employeeRoles, cleanRole];
+      setEmployeeRoles(nextRoles);
+      try {
+        localStorage.setItem('ccb_employee_roles', JSON.stringify(nextRoles));
+      } catch {}
+    }
     setEmployees((prev) => [
       ...prev,
       {
         id: 'emp-' + Date.now(),
         name,
-        role: role || 'Staff',
+        role: cleanRole,
         linkActive: true,
         permissions: {
-          canViewAllInvoices: role === 'Manager' || role === 'Accountant',
+          canViewAllInvoices: cleanRole === 'Manager' || cleanRole === 'Accountant',
           canEditInvoices: false,
-          canApproveBills: role === 'Manager',
-          canMarkPaid: role === 'Manager' || role === 'Accountant',
+          canApproveBills: cleanRole === 'Manager',
+          canMarkPaid: cleanRole === 'Manager' || cleanRole === 'Accountant',
           canViewInvestments: false,
         },
       },
     ]);
     setShowAddEmployeeModal(false);
+  };
+
+  const handleAddEmployeeRole = (e) => {
+    e.preventDefault();
+    const clean = newRoleName.trim();
+    if (!clean || employeeRoles.includes(clean)) {
+      setNewRoleName('');
+      return;
+    }
+    const nextRoles = [...employeeRoles, clean];
+    setEmployeeRoles(nextRoles);
+    try {
+      localStorage.setItem('ccb_employee_roles', JSON.stringify(nextRoles));
+    } catch {}
+    setNewRoleName('');
+    showToast(`Added role: ${clean} ✓`);
+  };
+
+  const handleRemoveEmployeeRole = (roleToRemove) => {
+    if (['Staff', 'Manager', 'Accountant'].includes(roleToRemove)) return;
+    const nextRoles = employeeRoles.filter((r) => r !== roleToRemove);
+    setEmployeeRoles(nextRoles);
+    try {
+      localStorage.setItem('ccb_employee_roles', JSON.stringify(nextRoles));
+    } catch {}
+    showToast(`Removed role: ${roleToRemove}`);
   };
 
   const handleToggleEmployeePerm = (empId, permKey) => {
@@ -1574,7 +1619,6 @@ export default function App() {
       })
     );
   };
-
 
   const handleAddVendor = (vendor) => {
     ensureCategorySaved(vendor.defaultCategory);
@@ -2383,7 +2427,7 @@ export default function App() {
               </div>
             )}
 
-                        {/* ==================== EMPLOYEES TAB ==================== */}
+            {/* ==================== EMPLOYEES TAB ==================== */}
             {adminTab === 'employees' && (
               <div className="space-y-4">
                 <div className="flex justify-between items-center">
@@ -2397,6 +2441,49 @@ export default function App() {
                     {t.addEmployeeBtn}
                   </button>
                 </div>
+
+                {/* Custom Employee Roles Manager */}
+                <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xs font-black text-slate-900">Employee Roles</h3>
+                    <form onSubmit={handleAddEmployeeRole} className="flex gap-2">
+                      <input
+                        type="text"
+                        value={newRoleName}
+                        onChange={(e) => setNewRoleName(e.target.value)}
+                        placeholder="e.g. Supervisor, Cashier"
+                        className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-bold"
+                      />
+                      <button
+                        type="submit"
+                        className="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold"
+                      >
+                        Add Role
+                      </button>
+                    </form>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {employeeRoles.map((r) => (
+                      <div
+                        key={r}
+                        className="pl-2.5 pr-1.5 py-1 rounded-full bg-slate-100 text-slate-800 text-[11px] font-bold flex items-center gap-1"
+                      >
+                        <span>{r}</span>
+                        {!['Staff', 'Manager', 'Accountant'].includes(r) && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveEmployeeRole(r)}
+                            className="p-0.5 rounded-full hover:bg-rose-100 text-rose-600"
+                            title={`Remove ${r}`}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {employees.map((e) => {
                     const lockKey = `employee:${e.id}`;
@@ -2454,16 +2541,38 @@ export default function App() {
                         <div className="space-y-1.5">
                           <select
                             value={e.role || 'Staff'}
-                            onChange={(ev) =>
+                            onChange={(ev) => {
+                              if (ev.target.value === '__ADD_ROLE__') {
+                                const custom = window.prompt('Enter new role name (e.g. Supervisor):');
+                                const clean = (custom || '').trim();
+                                if (clean) {
+                                  if (!employeeRoles.includes(clean)) {
+                                    const nextRoles = [...employeeRoles, clean];
+                                    setEmployeeRoles(nextRoles);
+                                    try {
+                                      localStorage.setItem('ccb_employee_roles', JSON.stringify(nextRoles));
+                                    } catch {}
+                                  }
+                                  setEmployees((prev) =>
+                                    prev.map((x) => (x.id === e.id ? { ...x, role: clean } : x))
+                                  );
+                                  showToast(`Role set to ${clean} ✓`);
+                                }
+                                return;
+                              }
                               setEmployees((prev) =>
                                 prev.map((x) => (x.id === e.id ? { ...x, role: ev.target.value } : x))
-                              )
-                            }
+                              );
+                            }}
                             className="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs font-bold bg-white"
                           >
-                            <option value="Staff">Staff</option>
-                            <option value="Manager">Manager</option>
-                            <option value="Accountant">Accountant</option>
+                            {employeeRoles.map((r) => (
+                              <option key={r} value={r}>{r}</option>
+                            ))}
+                            {e.role && !employeeRoles.includes(e.role) && (
+                              <option value={e.role}>{e.role}</option>
+                            )}
+                            <option value="__ADD_ROLE__">+ Add Custom Role...</option>
                           </select>
                           {[
                             { key: 'canViewAllInvoices', label: 'View All Invoices' },
@@ -2764,7 +2873,7 @@ export default function App() {
           </div>
         )}
 
-               {/* ==================== PARTNER VIEW ==================== */}
+        {/* ==================== PARTNER VIEW ==================== */}
         {activePartner && (() => {
           const partnerBills = bills.filter((b) => b.submittedByRole === activePartner.id);
           return (
@@ -2853,7 +2962,7 @@ export default function App() {
           </div>
         )}
 
-               {/* ==================== EMPLOYEE VIEW ==================== */}
+        {/* ==================== EMPLOYEE VIEW ==================== */}
         {activeEmployee && (() => {
           const perms = activeEmployee.permissions || {};
           const visibleEmpBills = perms.canViewAllInvoices
@@ -3242,7 +3351,7 @@ export default function App() {
           onSave={handleSaveEdit}
         />
       )}
-           {inspectBill && (
+      {inspectBill && (
         <EasyBillViewerModal
           t={t}
           bill={inspectBill}
@@ -3414,7 +3523,7 @@ function VendorSimplePortal({ t, vendors, categories, bills, activeVendor, onSub
               <div className="flex gap-2"><StatusPill status={foundBill.approvalStatus} t={t} /><StatusPill status={foundBill.settlementStatus} t={t} /></div>
             </div>
           )}
-                    <div className="pt-3 border-t border-slate-200 space-y-2">
+          <div className="pt-3 border-t border-slate-200 space-y-2">
             <h4 className="text-xs font-black text-slate-800">My Uploaded Invoices ({bills.length})</h4>
             {bills.length === 0 ? (
               <div className="text-xs text-slate-500 font-semibold">No invoices uploaded yet.</div>
@@ -3434,7 +3543,6 @@ function VendorSimplePortal({ t, vendors, categories, bills, activeVendor, onSub
               ))
             )}
           </div>
-
         </div>
       </div>
     </div>
@@ -3897,11 +4005,10 @@ function EditEntityModal({ t, target, categories, onClose, onSave }) {
   );
 }
 
-   function EasyBillViewerModal({ t, bill, categories, permissions, roleFolder, personName, onClose, onUpdate, showToast }) {
-     const canEdit = permissions?.canEditInvoices !== false;
-     const canApprove = permissions?.canApproveBills !== false;
-     const canMarkPaid = permissions?.canMarkPaid !== false;
-   
+function EasyBillViewerModal({ t, bill, categories, permissions, roleFolder, personName, onClose, onUpdate, showToast }) {
+  const canEdit = permissions?.canEditInvoices !== false;
+  const canApprove = permissions?.canApproveBills !== false;
+  const canMarkPaid = permissions?.canMarkPaid !== false;
 
   const [utr, setUtr] = useState(bill.utr || '');
   const [receiptFile, setReceiptFile] = useState(bill.receiptFile || null);
@@ -3946,7 +4053,7 @@ function EditEntityModal({ t, target, categories, onClose, onSave }) {
     setUploading(false);
   };
 
-    return (
+  return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-3 shadow-2xl my-auto">
         <div className="flex justify-between items-start gap-2">
